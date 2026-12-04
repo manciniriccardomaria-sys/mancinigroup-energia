@@ -330,7 +330,7 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
       [item.consumption.f1, item.consumption.f2, item.consumption.f3].some(value => !Number.isFinite(value) || value < 0))) {
       issues.push("I consumi delle tre fasce devono essere numeri non negativi.");
     }
-    const pcv = offer.met ? metMonthlyPcv(offer) : offer.pcv;
+    const pcv = offer.met ? metMonthlyPcv(offer, annualConsumption) : offer.pcv;
     const quotaConsumi = met ? met.quotaConsumi : fixed
       ? (offer.fixedPrices ? monthConsumptions.reduce((sum, item) => sum +
           item.consumption.f1 * offer.fixedPrices!.f1 + item.consumption.f2 * offer.fixedPrices!.f2 + item.consumption.f3 * offer.fixedPrices!.f3, 0)
@@ -427,7 +427,7 @@ function calculateGasQuote(input: EnergyQuoteInput, variables: MarketVariable[],
   const results = offers.map((offer) => {
     const fixed = offer.pricingType === "fixed";
     const met = offer.met ? calculateMetOffer(offer, input, monthConsumptions.map(item => ({ monthKey: item.monthKey, consumption: { total: item.consumption } })), variables, 1, annualConsumption) : undefined;
-    const pcv = offer.met ? metMonthlyPcv(offer) : offer.pcv;
+    const pcv = offer.met ? metMonthlyPcv(offer, annualConsumption) : offer.pcv;
     const effectiveSpread = fixed ? (offer.fixedPrice ?? 0) - weightedPsv : offer.spread;
     const annualDifference = met
       ? met.annualConsumptionCost - currentSpend / (totalConsumption || 1) * annualConsumption + (pcv - input.currentPcv) * 12

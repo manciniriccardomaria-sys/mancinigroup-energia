@@ -8,6 +8,7 @@ require.extensions['.ts'] = (module, filename) => {
 };
 const { calculateEnergyQuote, defaultEnergyQuoteInput } = require('../src/lib/quote-calculator.ts');
 const { defaultQuoteOffers, lightLossesForOffer } = require('../src/lib/offers.ts');
+const { metMonthlyPcv } = require('../src/lib/met-calculator.ts');
 const { excelModel } = require('../src/lib/excel-formulas.ts');
 const { fixedExcelReference: reference } = require('../src/lib/fixed-excel-reference.ts');
 const { normalizeStore, addEnergyQuoteToStore } = require('../src/lib/client-store.ts');
@@ -21,7 +22,7 @@ const variables = ['2026-07', '2026-08'].flatMap(monthKey => Object.entries({
   mercato_capacita: .02, dispacciamento: .01, psv: .6, m_gas: .5, mgp_gas: .5
 }).map(([key, value]) => ({ key, value, monthKey })));
 const base = defaultEnergyQuoteInput({
-  calculationModel: 'catalog_fixed', quoteDate: '2026-10-20', supplyStartDate: '2026-10-20',
+  calculationModel: 'catalog_fixed', quoteDate: '2026-12-04', supplyStartDate: '2026-12-04',
   commodity: 'luce', customerType: 'RES', monthKey: '2026-07',
   currentAveragePrice: .4, currentPcv: 12, consumptionMonth1: 100,
   lightConsumptionMode: 'fasce', lightBandsComplete: true,
@@ -48,7 +49,7 @@ for (const commodity of ['luce', 'gas']) {
           const result = calculateEnergyQuote(input, variables, catalog);
           assert.equal(result.ready, true, `${offer.offerEasy}: ${result.warnings}`);
           const terms = offer.met;
-          const pcv = offer.pcv + terms.monthlyServiceFee;
+          const pcv = metMonthlyPcv(offer, result.source.annualConsumption);
           let overrides;
           if (commodity === 'luce') {
             const losses = lightLossesForOffer(offer);
@@ -129,15 +130,17 @@ assert.equal(quoteConsumptionUnitPrice({ ...twoMonths, selectedOffer: undefined 
 assert.equal(quoteConsumptionUnitPrice({ ...twoMonths, source: { ...twoMonths.source, totalConsumption: 0 } }), undefined);
 assert.equal(quoteConsumptionUnitPrice(twoMonths, { ...twoMonths.selectedOffer, available: false }), undefined);
 assert.equal(quoteConsumptionUnitPrice(twoMonths, { ...twoMonths.selectedOffer, quotaConsumi: 0 }), 0);
-// ProMETto corretta: stesso periodo fisso per quota proposta e proiezione annua.
-const pro = catalog.find(offer => offer.offerEasy === 'MET 4 HOME POWER FIX 24 ProMETto');
-const proInput = { ...base, lightConsumptionMode: 'totale', selectedOfferCode: pro.code,
-  consumptionMonth1: 300, consumptionMonth2: 371.5, secondMonthKey: '2026-08', currentSpend: 126.66, currentPcv: 11.89 };
-const proCalculation = calculateEnergyQuote(proInput, variables, catalog);
-assert.equal(proCalculation.ready, true);
-const proPeriod = quotePeriodComparison(proCalculation, proInput);
-assert.ok(proPeriod.saving > 0);
-assert.ok(Math.abs(proPeriod.saving * 6 - proCalculation.selectedOffer.annualSaving) <= .03);
+// Il nuovo 4 Home Fix 24 usa la tariffa fissa sia nel periodo sia nella proiezione.
+const fixed24 = catalog.find(offer => offer.offerEasy === 'MET 4 HOME POWER FIX 24');
+const fixed24Input = { ...base, lightConsumptionMode: 'totale', selectedOfferCode: fixed24.code,
+  consumptionMonth1: 300, consumptionMonth2: 371.5, secondMonthKey: '2026-08', currentSpend: 186.66, currentPcv: 14.89 };
+const fixed24Calculation = calculateEnergyQuote(fixed24Input, variables, catalog);
+assert.equal(fixed24Calculation.ready, true);
+const fixed24Period = quotePeriodComparison(fixed24Calculation, fixed24Input);
+assert.ok(fixed24Period.saving > 0);
+near(fixed24Calculation.selectedOffer.annualSaving,
+  money((fixed24Input.currentSpend - fixed24Calculation.selectedOffer.quotaConsumi) * 6 +
+    (fixed24Input.currentPcv - fixed24Calculation.selectedOffer.pcv) * 12), 'Proiezione 4 Home Fix 24');
 const business = catalog.find(offer => offer.offerEasy === 'MET BUSINESS POWER FIX 24 MESI');
 assert.equal(calculateEnergyQuote({ ...base, customerType: 'BUS', lightBandsComplete: false, selectedOfferCode: business.code }, variables, catalog).ready, false);
 assert.equal(calculateEnergyQuote({ ...base, customerType: 'BUS', selectedOfferCode: business.code, lightConsumptionMode: 'totale' }, variables, catalog).ready, false);

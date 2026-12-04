@@ -85,6 +85,15 @@ export function TicketsView({ store, user, mutateStore, initialCustomer, onClear
   </>;
 }
 
+function metPriceDuration(offer: ManagedOffer) {
+  const terms = offer.met;
+  if (terms?.fixedUntil) {
+    const [year, month, day] = terms.fixedUntil.split("-");
+    return `Fino al ${day}/${month}/${year}, poi indicizzato`;
+  }
+  return terms?.fixedMonths ? `${terms.fixedMonths} mesi` : "Tempo indeterminato";
+}
+
 export function ManagedOffersView({ store, user, mutateStore }: Props) {
   const canManage = user.role === "admin" || user.role === "operativo";
   const [editing, setEditing] = useState<ManagedOffer>();
@@ -93,6 +102,13 @@ export function ManagedOffersView({ store, user, mutateStore }: Props) {
   const [priceLayout, setPriceLayout] = useState("single");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const isDynamic = editing?.met?.energyModel === "dynamic";
+  const isGasMix = editing?.met?.energyModel === "gas_mix";
+  const usesBasePrice = isDynamic || pricing === "fixed";
+  const priceField = usesBasePrice ? "fixedPrice" : "spread";
+  const priceLabel = isDynamic ? "Prezzo base" : editing?.met?.energyModel === "cer"
+    ? "Prezzo fisso F1" : usesBasePrice ? "Prezzo fisso" : "Spread";
+
   function reset() { setEditing(undefined); setPricing("variable"); setCommodity("luce"); setPriceLayout("single"); setError(""); }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,15 +118,17 @@ export function ManagedOffersView({ store, user, mutateStore }: Props) {
     const numeric = (key: string) => Number(value(key).replace(",", "."));
     const code = value("code");
     if (store.managedOffers.some((offer) => offer.code.toLowerCase() === code.toLowerCase() && offer.id !== editing?.id)) { setError("Codice offerta già presente."); return; }
-    const prices = pricing === "fixed" && priceLayout === "bands" ? [numeric("priceF1"), numeric("priceF2"), numeric("priceF3")] : [numeric(pricing === "fixed" ? "fixedPrice" : "spread")];
+    const prices = usesBasePrice && priceLayout === "bands"
+      ? [numeric("priceF1"), numeric("priceF2"), numeric("priceF3")] : [numeric(priceField)];
+    if (isGasMix) prices.push(numeric("spread"));
     const numbers = [numeric("pcv"), ...prices, ...(editing?.met ? [numeric("metService"), numeric("metCommercial")] : [numeric("commissionRate"), numeric("commissionBaseSpread")])];
     if (!code || !value("offerEasy") || numbers.some((number) => !Number.isFinite(number) || number < 0) || numeric("commissionRate") > 100 || (value("fixedAgencyCommission") && (!Number.isFinite(numeric("fixedAgencyCommission")) || numeric("fixedAgencyCommission") < 0))) { setError("Inserisci nome, codice e importi validi. La percentuale deve essere tra 0 e 100."); return; }
     if (editing?.met && ["metCommissionFixed", "metCommissionPerUnit"].some(key => value(key) && (!Number.isFinite(numeric(key)) || numeric(key) < 0))) { setError("Inserisci provvigioni MET valide e non negative."); return; }
     const offer: ManagedOffer = { ...editing, id: editing?.id ?? crypto.randomUUID(), code, offerEasy: value("offerEasy"), commodity: commodity as ManagedOffer["commodity"], customerType: value("customerType") as ManagedOffer["customerType"], pricingType: pricing as ManagedOffer["pricingType"],
-      pcv: numeric("pcv"), spread: pricing === "variable" ? numeric("spread") : 0, fixedPrice: pricing === "fixed" ? numeric("fixedPrice") : undefined,
+      pcv: numeric("pcv"), spread: !usesBasePrice || isGasMix ? numeric("spread") : 0, fixedPrice: usesBasePrice ? numeric("fixedPrice") : undefined,
       commissionRate: numeric("commissionRate") / 100, commissionBaseSpread: numeric("commissionBaseSpread"), fixedAgencyCommission: value("fixedAgencyCommission") ? numeric("fixedAgencyCommission") : undefined, active: value("active") === "true",
       ...(commodity === "luce" ? { lightLosses: Object.fromEntries(lossComponents.map(({ key }) => [key, value(`loss-${key}`) === "true"])) as LightLossConfiguration } : {}) };
-    if (pricing === "fixed" && priceLayout === "bands") {
+    if (usesBasePrice && priceLayout === "bands") {
       offer.fixedPrices = { f1: numeric("priceF1"), f2: numeric("priceF2"), f3: numeric("priceF3") };
       offer.fixedPrice = undefined;
       offer.requiresBands = true;
@@ -138,15 +156,16 @@ export function ManagedOffersView({ store, user, mutateStore }: Props) {
     {canManage && <section className="panel"><div className="panel-heading"><h2>{editing ? "Modifica offerta" : "Aggiungi offerta"}</h2><Tags /></div>
       <p className="muted-text">Luce: prezzo fisso in €/kWh oppure PUN + spread. Gas: prezzo fisso in €/Smc oppure PSV + spread. PCV mensile; per la luce le perdite si configurano per componente.</p>
       <form key={editing?.id ?? "new"} className="form-grid compact" onSubmit={(event) => void submit(event)}>
-        <label>Nome offerta<input name="offerEasy" required defaultValue={editing?.offerEasy} /></label><label>Codice offerta<input name="code" required defaultValue={editing?.code} /></label>
+        <label>Nome offerta<input name="offerEasy" required defaultValue={editing?.offerEasy} /></label><label>Codice offerta<input name="code" required readOnly={Boolean(editing?.met)} defaultValue={editing?.code} /></label>
         <label>Fornitura<select value={commodity} disabled={Boolean(editing?.met)} onChange={(event) => { setCommodity(event.target.value); if (event.target.value === "gas") setPriceLayout("single"); }}><option value="luce">Luce</option><option value="gas">Gas</option></select></label>
         <label>Cliente<select name="customerType" defaultValue={editing?.customerType ?? "RES"}><option value="RES">Residenziale</option><option value="BUS">Business</option></select></label>
-        <label>Tipo prezzo<select value={pricing} disabled={Boolean(editing?.met)} onChange={(event) => setPricing(event.target.value)}><option value="variable">Variabile ({commodity === "luce" ? "PUN" : "PSV"} + spread)</option><option value="fixed">Fisso</option></select></label>
-        {pricing === "fixed" && commodity === "luce" && <label>Prezzi energia<select value={priceLayout} onChange={event => setPriceLayout(event.target.value)} disabled={Boolean(editing?.met?.energyModel === "cer")}><option value="single">{editing?.met?.energyModel === "cer" ? "F1 fissa; F2/F3 indicizzate" : "Prezzo unico per tutte le fasce"}</option><option value="bands">Prezzi F1 / F2 / F3 distinti</option></select></label>}
-        {pricing === "fixed" && priceLayout === "bands" ? (["f1", "f2", "f3"] as const).map(band => <label key={band}>Prezzo {band.toUpperCase()} (€/kWh)<input name={`price${band.toUpperCase()}`} type="number" min="0" step="0.000001" required defaultValue={editing?.fixedPrices?.[band]} /></label>) : <label>{editing?.met?.energyModel === "cer" ? "Prezzo fisso F1" : pricing === "fixed" ? "Prezzo fisso" : "Spread"} ({commodity === "luce" ? "€/kWh" : "€/Smc"})<input name={pricing === "fixed" ? "fixedPrice" : "spread"} type="number" min="0" step="0.000001" required defaultValue={pricing === "fixed" ? editing?.fixedPrice : editing?.spread} key={`${editing?.id}-${pricing}`} /></label>}
+        <label>Tipo prezzo<select value={pricing} disabled={Boolean(editing?.met)} onChange={(event) => setPricing(event.target.value)}><option value="variable">{isDynamic ? "Indicizzato da prezzo base" : `Variabile (${commodity === "luce" ? "PUN" : "PSV"} + spread)`}</option><option value="fixed">{isGasMix ? "Misto fisso e indicizzato" : "Fisso"}</option></select></label>
+        {usesBasePrice && commodity === "luce" && <label>Prezzi energia<select value={priceLayout} onChange={event => setPriceLayout(event.target.value)} disabled={isDynamic || editing?.met?.energyModel === "cer"}><option value="single">{editing?.met?.energyModel === "cer" ? "F1 fissa; F2/F3 indicizzate" : "Prezzo unico per tutte le fasce"}</option><option value="bands">Prezzi F1 / F2 / F3 distinti</option></select></label>}
+        {usesBasePrice && priceLayout === "bands" ? (["f1", "f2", "f3"] as const).map(band => <label key={band}>Prezzo {band.toUpperCase()} (€/kWh)<input name={`price${band.toUpperCase()}`} type="number" min="0" step="0.000001" required defaultValue={editing?.fixedPrices?.[band]} /></label>) : <label>{priceLabel} ({commodity === "luce" ? "€/kWh" : "€/Smc"})<input name={priceField} type="number" min="0" step="0.000001" required defaultValue={usesBasePrice ? editing?.fixedPrice : editing?.spread} key={`${editing?.id}-${pricing}`} /></label>}
+        {isGasMix && <label>Spread quota indicizzata (€/Smc)<input name="spread" type="number" min="0" step="0.000001" required defaultValue={editing?.spread} /></label>}
         <label>PCV (€/mese)<input name="pcv" type="number" min="0" step="0.01" required defaultValue={editing?.pcv} /></label>
         {editing?.met && <>
-          <p className="muted-text wide-field">Fonte: {editing.met.sourceFile}. Prezzi {commodity === "gas" ? "al netto di IVA e imposte" : editing.met.priceBasis === "gross" ? "già comprensivi delle perdite; il preventivatore li converte al netto" : "al netto delle perdite"}. Durata prezzo: {editing.met.fixedMonths} mesi. {editing.met.financialRate ? `Costo finanziario MET: ${editing.met.financialRate * 100}% dell’indice mensile${editing.met.financialFrom ? ` dal ${editing.met.financialFrom}` : ""}.` : ""}</p>
+          <p className="muted-text wide-field">Fonte: {editing.met.sourceFile}. Prezzi {commodity === "gas" ? "al netto di IVA e imposte" : editing.met.priceBasis === "gross" ? "già comprensivi delle perdite; il preventivatore li converte al netto" : "al netto delle perdite"}. {metPriceDuration(editing)}. {editing.met.financialRate ? `Costo finanziario MET: ${editing.met.financialRate * 100}% dell’indice mensile${editing.met.financialFrom ? ` dal ${editing.met.financialFrom}` : ""}.` : ""}</p>
           <label>Servizio app (€/mese)<input name="metService" type="number" min="0" step="0.01" defaultValue={editing.met.monthlyServiceFee} /></label>
           <label>Commercializzazione variabile (€/unità)<input name="metCommercial" type="number" min="0" step="0.000001" defaultValue={editing.met.commercialPerUnit} /></label>
           <label>Provvigione fissa annua (€)<input name="metCommissionFixed" type="number" min="0" step="0.01" defaultValue={editing.met.commissionFixed} /></label>
@@ -169,7 +188,7 @@ export function ManagedOffersView({ store, user, mutateStore }: Props) {
       {offerGroups.map((group) => <section key={group.id} className="offer-status-group" aria-labelledby={group.id}>
         <h3 id={group.id}>{group.title} ({group.offers.length})</h3>
       <div className="table-wrap"><table><thead><tr><th>Offerta / codice</th><th>Fornitura</th><th>Cliente</th><th>Tipo</th><th>Prezzo / spread</th><th>PCV mensile</th><th>Stato</th>{canManage && <th>Azioni</th>}</tr></thead><tbody>
-        {group.offers.map((offer) => <tr key={offer.id}><td>{offer.offerEasy}<small className="offer-code">{offer.code}</small></td><td>{offer.commodity}</td><td>{offer.customerType}</td><td>{offer.met?.energyModel === "cer" ? "Misto per fascia" : offer.pricingType === "fixed" ? "Fisso" : `${offer.commodity === "luce" ? "PUN" : "PSV"} + spread`}</td><td>{offerPriceLabel(offer)}{offer.met && <small>{offer.pricingType === "variable" ? "Tempo indeterminato" : `${offer.met.fixedMonths} mesi`} · {offer.requiresBands ? "Consumi per fasce obbligatori" : "Prezzo unico"}{offer.met.commissionFixed === undefined ? " · Provvigione da confermare" : ""}</small>}</td><td>{formatEuro(metMonthlyPcv(offer))}{offer.met?.monthlyServiceFee ? <small>Incluso servizio app</small> : null}</td><td>{offer.active ? "Attiva" : "Disattiva"}</td>{canManage && <td><div className="operations-actions"><button className="secondary-button" onClick={() => { setEditing(offer); setPricing(offer.pricingType ?? "variable"); setCommodity(offer.commodity); setPriceLayout(offer.fixedPrices ? "bands" : "single"); setError(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Modifica</button><button className="secondary-button" onClick={() => void mutateStore((draft) => { const item = draft.managedOffers.find((item) => item.id === offer.id); if (item) item.active = !item.active; }, offer.active ? "Offerta disattivata." : "Offerta attivata.")}>{offer.active ? "Disattiva" : "Attiva"}</button></div></td>}</tr>)}
+        {group.offers.map((offer) => <tr key={offer.id}><td>{offer.offerEasy}<small className="offer-code">{offer.code}</small></td><td>{offer.commodity}</td><td>{offer.customerType}</td><td>{offer.met?.energyModel === "cer" ? "Misto per fascia" : offer.met?.energyModel === "gas_mix" ? "Misto" : offer.met?.energyModel === "dynamic" ? "Indicizzato da prezzo base" : offer.pricingType === "fixed" ? "Fisso" : `${offer.commodity === "luce" ? "PUN" : "PSV"} + spread`}</td><td>{offerPriceLabel(offer)}{offer.met && <small>{metPriceDuration(offer)} · {offer.requiresBands ? "Consumi per fasce obbligatori" : "Prezzo unico"}{offer.met.commissionFixed === undefined ? " · Provvigione da confermare" : ""}</small>}</td><td>{formatEuro(metMonthlyPcv(offer))}{offer.met?.monthlyServiceFee ? <small>Incluso servizio app</small> : null}{offer.met?.lowConsumptionFee && <small>Possibile maggiorazione sotto {offer.met.lowConsumptionFee.below.toLocaleString("it-IT")} annui</small>}</td><td>{offer.active ? "Attiva" : "Disattiva"}</td>{canManage && <td><div className="operations-actions"><button className="secondary-button" onClick={() => { setEditing(offer); setPricing(offer.pricingType ?? "variable"); setCommodity(offer.commodity); setPriceLayout(offer.fixedPrices ? "bands" : "single"); setError(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Modifica</button><button className="secondary-button" onClick={() => void mutateStore((draft) => { const item = draft.managedOffers.find((item) => item.id === offer.id); if (item) item.active = !item.active; }, offer.active ? "Offerta disattivata." : "Offerta attivata.")}>{offer.active ? "Disattiva" : "Attiva"}</button></div></td>}</tr>)}
         {!group.offers.length && <tr><td colSpan={canManage ? 8 : 7} className="empty-state">{search.trim() ? "Nessuna offerta trovata." : group.active ? "Nessuna offerta attiva." : "Nessuna offerta disattiva."}</td></tr>}
       </tbody></table></div>
       </section>)}

@@ -21,11 +21,16 @@ export type MetOfferTerms = {
   fixedMonths: number;
   priceBasis: "net" | "gross";
   fixedStartDate?: string;
+  fixedUntil?: string;
+  fixedShare?: number;
   quotePeriod?: "fixed";
-  energyModel?: "cer";
+  energyModel?: "cer" | "gas_mix" | "dynamic";
   nonHourlySurcharge?: number;
   commercialPerUnit: number;
   monthlyServiceFee: number;
+  monthlyGreenFee?: number;
+  monthlyDiscount?: number;
+  lowConsumptionFee?: { below: number; monthlyFee: number };
   financialRate?: number;
   financialFrom?: string;
   gasCsc?: number;
@@ -420,9 +425,22 @@ export function defaultQuoteOffers(): ManagedOffer[] {
   ];
 }
 
-// Firestore stores only changed records: retain untouched defaults when reading overrides.
+const currentMetCodes = new Set(metOfferCatalog.map(offer => offer.code));
+
+export function isMetOffer(offer: Pick<OfferCatalogItem, "supplier" | "met" | "code">) {
+  return offer.supplier === "MET" || Boolean(offer.met) || offer.code?.trim().startsWith("026846");
+}
+
+// Firestore and local stores can still contain overrides from older listini.
 export function normalizeManagedOffers(offers: ManagedOffer[] = []): ManagedOffer[] {
   const merged = new Map(defaultQuoteOffers().map((offer) => [offer.id, offer]));
-  for (const offer of offers) merged.set(offer.id, offer);
+  for (const offer of offers) {
+    if (isMetOffer(offer)) {
+      if (!currentMetCodes.has(offer.code) || !offer.met) continue;
+      merged.set(offer.code, { ...offer, id: offer.code, supplier: "MET" });
+    } else {
+      merged.set(offer.id, offer);
+    }
+  }
   return [...merged.values()];
 }

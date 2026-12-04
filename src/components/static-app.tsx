@@ -413,7 +413,9 @@ function quotePriceText(offer: QuoteOfferResult, commodity: QuoteCommodity) {
 }
 
 function quotePriceTitle(offer?: QuoteOfferResult) {
-  if (offer?.priceLabel?.startsWith("F1")) return "Corrispettivi per fascia";
+  if (offer?.priceLabel?.startsWith("F1") || offer?.priceLabel?.startsWith("Base F1")) return "Corrispettivi per fascia";
+  if (offer?.priceLabel?.includes("% fisso")) return "Corrispettivo misto";
+  if (offer?.priceLabel?.startsWith("Base ")) return "Corrispettivo indicizzato";
   if (offer?.priceLabel?.includes("fisso dal")) return "Corrispettivo";
   return offer?.pricingType === "fixed" ? "Prezzo fisso" : "Spread";
 }

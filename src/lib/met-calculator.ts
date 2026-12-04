@@ -1,5 +1,4 @@
 import { lightLossesForOffer, type OfferCatalogItem } from "./offers";
-import { metOfferCatalog } from "./met-offers";
 import type { EnergyQuoteInput } from "./quote-calculator";
 import type { MarketVariable } from "./types";
 
@@ -13,8 +12,12 @@ export function metCommission(offer: OfferCatalogItem, annualConsumption: number
     offer.met.commissionFixed + (offer.met.commissionPerUnit ?? 0) * annualConsumption;
 }
 
-export function metMonthlyPcv(offer: OfferCatalogItem) {
-  return offer.pcv + (offer.met?.monthlyServiceFee ?? 0);
+export function metMonthlyPcv(offer: OfferCatalogItem, annualConsumption?: number) {
+  const terms = offer.met;
+  const surcharge = terms?.lowConsumptionFee;
+  const applies = surcharge && annualConsumption !== undefined && annualConsumption < surcharge.below;
+  return offer.pcv + (terms?.monthlyServiceFee ?? 0) + (terms?.monthlyGreenFee ?? 0) -
+    (terms?.monthlyDiscount ?? 0) + (applies ? surcharge.monthlyFee : 0);
 }
 
 function price(value: number) {
@@ -26,8 +29,16 @@ export function offerPriceLabel(offer: OfferCatalogItem, lossFactor = 1.1) {
   if (offer.met?.energyModel === "cer") {
     return `F1 ${price(net(offer.fixedPrice ?? 0))}; F2/F3 PUN + ${price((offer.met.renewalSpread ?? 0) / lossFactor)} €/kWh, netti`;
   }
+  if (offer.met?.energyModel === "gas_mix") {
+    const fixedPercent = (offer.met.fixedShare ?? 0) * 100;
+    return `${fixedPercent}% fisso ${price(offer.fixedPrice ?? 0)} · ${100 - fixedPercent}% PSV + ${price(offer.spread)} €/Smc`;
+  }
+  if (offer.met?.energyModel === "dynamic" && offer.commodity === "gas") {
+    return `Base ${price(offer.fixedPrice ?? 0)} €/Smc, aggiornata con il PSV`;
+  }
   if (offer.fixedPrices) {
-    return `F1 ${price(net(offer.fixedPrices.f1))} · F2 ${price(net(offer.fixedPrices.f2))} · F3 ${price(net(offer.fixedPrices.f3))} €/kWh netti`;
+    const dynamic = offer.met?.energyModel === "dynamic";
+    return `${dynamic ? "Base " : ""}F1 ${price(net(offer.fixedPrices.f1))} · F2 ${price(net(offer.fixedPrices.f2))} · F3 ${price(net(offer.fixedPrices.f3))} €/kWh netti${dynamic ? ", aggiornati con il PUN" : ""}`;
   }
   if (offer.pricingType === "fixed") {
     return `${price(net(offer.fixedPrice ?? 0))} ${offer.commodity === "luce" ? "€/kWh" : "€/Smc"}${offer.met && offer.commodity === "luce" ? " netto" : ""}`;
@@ -53,9 +64,10 @@ export function calculateMetOffer(
 ) {
   const terms = offer.met!;
   const variable = offer.pricingType === "variable";
-  // Anche gli override salvati prima dell'introduzione della regola usano
-  // il periodo di preventivazione del catalogo, conservando i propri prezzi.
-  const fixedPeriodOnly = (metOfferCatalog.find(item => item.code === offer.code)?.met?.quotePeriod ?? terms.quotePeriod) === "fixed";
+  const dynamic = terms.energyModel === "dynamic";
+  const gasMix = terms.energyModel === "gas_mix";
+  // Le copie storiche di ProMETto luce possono precedere il campo quotePeriod.
+  const fixedPeriodOnly = terms.quotePeriod === "fixed" || offer.code === "026846ENFML46XX2974HMFXE24PROMET";
   const losses = lightLossesForOffer(offer);
   const issues: string[] = [];
   const notices = (terms.notes ?? [])
@@ -101,6 +113,7 @@ export function calculateMetOffer(
     return match.value;
   };
   const afterFixed = (date: string) => {
+    if (terms.fixedUntil) return date > terms.fixedUntil;
     const fixedStart = terms.fixedStartDate && start < terms.fixedStartDate ? terms.fixedStartDate : start;
     const end = new Date(`${fixedStart}T12:00:00Z`);
     end.setUTCMonth(end.getUTCMonth() + terms.fixedMonths);
@@ -114,7 +127,7 @@ export function calculateMetOffer(
     const renewal = !variable && !fixedPeriodOnly && afterFixed(date);
     let energy = 0;
     if (offer.commodity === "luce") {
-      if (variable || beforeFixed || (renewal && !offer.fixedPrices) || terms.energyModel === "cer") {
+      if ((variable && !dynamic) || beforeFixed || (renewal && !offer.fixedPrices) || terms.energyModel === "cer") {
         if (!variable && terms.renewalSpread === undefined) issues.push("Spread dopo il periodo fisso da confermare.");
         const spread = variable ? offer.spread * (losses.spread ? lossFactor : 1) : terms.renewalSpread ?? 0;
         const nonHourly = input.lightHourlyMeter === false ? terms.nonHourlySurcharge ?? 0 : 0;
@@ -130,7 +143,7 @@ export function calculateMetOffer(
           energy = q * (index("pun_mono", monthKey) * lossFactor + spread + nonHourly);
         }
       } else if (offer.fixedPrices) {
-        const delta = renewal ? index("pun_mono", monthKey) - (terms.referenceIndex ?? 0) : 0;
+        const delta = dynamic || renewal ? index("pun_mono", monthKey) - (terms.referenceIndex ?? 0) : 0;
         energy = ((consumption.f1 ?? 0) * (netLightPrice(offer.fixedPrices.f1) + delta) +
           (consumption.f2 ?? 0) * (netLightPrice(offer.fixedPrices.f2) + delta) +
           (consumption.f3 ?? 0) * (netLightPrice(offer.fixedPrices.f3) + delta)) * fixedLossFactor;
@@ -144,7 +157,13 @@ export function calculateMetOffer(
         index("dispacciamento", monthKey) * (losses.dispatching ? lossFactor : 1) + imbalance);
     } else {
       let gasPrice = offer.fixedPrice ?? 0;
-      if (variable) {
+      if (dynamic) {
+        gasPrice += index("psv", monthKey) - (terms.referenceIndex ?? 0);
+      } else if (gasMix) {
+        const fixedShare = renewal ? 0 : terms.fixedShare ?? 0;
+        const indexedPrice = index("psv", monthKey) + offer.spread + (terms.gasMonthlySurcharge ?? 0);
+        gasPrice = gasPrice * fixedShare + indexedPrice * (1 - fixedShare);
+      } else if (variable) {
         gasPrice = index("psv", monthKey) + offer.spread + (terms.gasMonthlySurcharge ?? 0);
       } else if (beforeFixed || renewal) {
         const psv = index("psv", monthKey);
@@ -174,6 +193,12 @@ export function calculateMetOffer(
   }
   if (fixedPeriodOnly) notices.push(`Preventivo riferito al prezzo fisso dei ${terms.fixedMonths} mesi; periodi indicizzati esclusi dalla stima.`);
   else if (terms.fixedStartDate && start < terms.fixedStartDate) notices.push(`Fase iniziale indicizzata; prezzo fisso dal ${terms.fixedStartDate}.`);
+  if (terms.fixedUntil) {
+    const [year, month, day] = terms.fixedUntil.split("-");
+    notices.push(`Condizioni ${gasMix ? "miste" : "fisse"} fino al ${day}/${month}/${year}, poi indicizzate.`);
+  } else if (gasMix && terms.fixedMonths) {
+    notices.push(`Condizioni miste per ${terms.fixedMonths} mesi, poi indicizzate.`);
+  }
   notices.push("Stima annua con indici del periodo di bolletta mantenuti costanti.");
   if (offer.commodity === "gas") notices.push("Indice gas per la stima: PSV medio mensile inserito manualmente.");
   if (offer.commodity === "gas" && pcs === terms.gasPcsReference) notices.push("PCS impostato al riferimento CTE: verifica il valore della bolletta.");
