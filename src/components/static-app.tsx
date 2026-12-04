@@ -3322,8 +3322,15 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
   const [search, setSearch] = useState("");
   const [commodity, setCommodity] = useState("tutti");
   const [selected, setSelected] = useState<EnergyQuote>();
+  const detailDialog = useRef<HTMLDialogElement>(null);
+  const detailTitleId = useId();
   const [reopened, setReopened] = useState<EnergyQuote>();
   const [preparing, setPreparing] = useState<PendingEnergyQuote>();
+  useEffect(() => {
+    const dialog = detailDialog.current;
+    if (selected && dialog && !dialog.open) dialog.showModal();
+  }, [selected]);
+
   const preparedQuote = preparing?.completedQuoteId ? store.energyQuotes.find((quote) => quote.id === preparing.completedQuoteId) : undefined;
   const quotes = store.energyQuotes.filter((quote) => (!isPersonalUser(user) || quote.createdBy === user.id)
     && (commodity === "tutti" || quote.commodity === commodity)
@@ -3343,8 +3350,7 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
       initialInput={{ ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
         phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
   </>;
-  const detail = selected && <section className={`panel ${selected.calculationSnapshot ? "print-hidden" : "quote-archive-print"}`}>
-    <h2>{savedQuoteName(selected)}</h2>
+  const detail = selected && <>
     <p>Data: {formatDate(selected.quoteDate)}</p>
     <div className="operations-detail"><p>Telefono: <strong>{selected.customerPhone || "—"}</strong></p><p>Fonte: <strong>{selected.sourceName || "—"}</strong></p>
       <p>Fornitura: <strong>{commodityLabels[selected.commodity]} · {selected.customerType}</strong></p><p>Offerta: <strong>{selected.selectedOfferName}</strong></p>
@@ -3354,19 +3360,45 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
       {selected.calculationSnapshot?.selectedOffer && <><p>PCV proposta: <strong>{formatEuro(selected.calculationSnapshot.selectedOffer.pcv)}/mese</strong></p><p>{quotePriceTitle(selected.calculationSnapshot.selectedOffer)}: <strong>{quotePriceText(selected.calculationSnapshot.selectedOffer, selected.commodity)}</strong></p></>}
     </div>
     {!selected.calculationSnapshot && <p className="muted-text">Preventivo storico: sono disponibili i valori salvati, senza il dettaglio completo della tariffa.</p>}
-    <div className="operations-actions"><button className="print-button" onClick={() => printEnergyQuote(savedQuoteName(selected))}>Stampa / salva PDF</button><button className="secondary-button" onClick={() => setReopened(selected)}>Crea nuovo da questi dati</button><button className="secondary-button" onClick={() => setSelected(undefined)}>Chiudi dettaglio</button></div>
-  </section>;
+  </>;
   return <>
     <PendingQuotesPanel store={store} user={user} mutateStore={mutateStore} onPrepare={setPreparing} />
     <section className="table-section operations-table print-hidden"><h2>Preventivi salvati ({quotes.length})</h2>
       <div className="operations-filters"><label>Cerca preventivo, cliente, telefono, fonte o offerta<input value={search} onChange={(event) => setSearch(event.target.value)} /></label><label>Fornitura<select value={commodity} onChange={(event) => setCommodity(event.target.value)}><option value="tutti">Tutte</option><option value="luce">Luce</option><option value="gas">Gas</option></select></label></div>
       <div className="table-wrap"><table><thead><tr><th>Data</th><th>Cliente</th><th>Telefono</th><th>Fonte</th><th>Fornitura</th><th>Offerta</th><th>Risparmio annuo</th><th>Azioni</th></tr></thead><tbody>
-        {quotes.map((quote) => <tr key={quote.id}><td>{formatDate(quote.quoteDate)}</td><td>{quote.customerFirstName} {quote.customerLastName}<small>{savedQuoteName(quote)}</small></td><td>{quote.customerPhone || "—"}</td><td>{quote.sourceName || "—"}</td><td>{commodityLabels[quote.commodity]}</td><td>{quote.selectedOfferName}</td><td>{formatEuro(quote.annualSaving)}</td><td><button className="secondary-button" onClick={() => setSelected(quote)}>Visualizza</button></td></tr>)}
+        {quotes.map((quote) => <tr key={quote.id}><td>{formatDate(quote.quoteDate)}</td><td>{quote.customerFirstName} {quote.customerLastName}<small>{savedQuoteName(quote)}</small></td><td>{quote.customerPhone || "—"}</td><td>{quote.sourceName || "—"}</td><td>{commodityLabels[quote.commodity]}</td><td>{quote.selectedOfferName}</td><td>{formatEuro(quote.annualSaving)}</td><td><button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => setSelected(quote)}>Visualizza</button></td></tr>)}
         {!quotes.length && <tr><td colSpan={8} className="empty-state">Nessun preventivo trovato.</td></tr>}
       </tbody></table></div>
     </section>
-    {detail}
-    {selected?.calculationSnapshot && <QuotePrintPage calculation={selected.calculationSnapshot} input={defaultEnergyQuoteInput(selected.inputSnapshot as Partial<EnergyQuoteInput>)} selectedOffer={selected.calculationSnapshot.selectedOffer} />}
+    {selected && <>
+      <dialog ref={detailDialog} className="panel saved-quote-dialog print-hidden" aria-labelledby={detailTitleId}
+        onClose={() => setSelected(undefined)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}>
+        <div className="panel-heading saved-quote-dialog-heading">
+          <h2 id={detailTitleId}>{savedQuoteName(selected)}</h2>
+          <button type="button" className="secondary-button" onClick={() => detailDialog.current?.close()}>Chiudi dettaglio</button>
+        </div>
+        {detail}
+        <div className="operations-actions">
+          <button type="button" className="print-button" onClick={() => printEnergyQuote(savedQuoteName(selected))}>Stampa / salva PDF</button>
+          <button type="button" className="secondary-button" onClick={() => {
+            detailDialog.current?.close();
+            setSelected(undefined);
+            setReopened(selected);
+          }}>Crea nuovo da questi dati</button>
+        </div>
+      </dialog>
+      {selected.calculationSnapshot ? (
+        <QuotePrintPage calculation={selected.calculationSnapshot} input={defaultEnergyQuoteInput(selected.inputSnapshot as Partial<EnergyQuoteInput>)} selectedOffer={selected.calculationSnapshot.selectedOffer} />
+      ) : (
+        <section className="panel quote-archive-print">
+          <h2>{savedQuoteName(selected)}</h2>
+          {detail}
+        </section>
+      )}
+    </>}
   </>;
 }
 

@@ -40,11 +40,7 @@ for (const offer of metOfferCatalog) {
   assert.match(offer.code, /^026846[A-Z0-9_]+$/);
   assert.match(offer.met.sourceFile, /03\.12\.2026\.pdf$/);
   assert.equal(offer.met.conditionDate, '2026-12-03');
-  const scale = Math.max(1, Math.ceil((offer.met.minAnnualConsumption ?? 0) / 1200));
-  const result = quote(offer, {
-    cerMember: true, gasAnnualConsumption: 1200 * scale, consumptionMonth1: 100 * scale,
-    f1Month1: 20 * scale, f2Month1: 30 * scale, f3Month1: 50 * scale
-  });
+  const result = quote(offer, { cerMember: true });
   assert.equal(result.ready, true, `${offer.offerEasy}: ${result.warnings}`);
   assert.ok(Number.isFinite(result.selectedOffer.quotaConsumi), offer.offerEasy);
   assert.equal(result.selectedOffer.commissionKnown, false);
@@ -74,7 +70,10 @@ close(quote(find('BUSINESS GAS FLEX')).selectedOffer.quotaConsumi, 100 * (.6 + .
 assert.equal(quote(find('BUSINESS GAS FLEX'), {}, variables.filter(item => item.key !== 'psv')).ready, false);
 
 const calendar = find('CALENDAR FLEX POWER');
-assert.equal(quote(calendar).ready, false);
+assert.equal(quote(calendar).ready, true);
+const calendarGas = find('CALENDAR FIX GAS 24 MESI');
+assert.equal(quote(calendarGas, { calculationModel: 'catalog_fixed' }).ready, true);
+assert.match(quote(calendarGas, { gasAnnualConsumption: 500001 }).warnings.join(' '), /Consumo annuo massimo/);
 const large = { f1Month1: 4000, f2Month1: 6000, f3Month1: 10000 };
 const calendar2027 = quote(calendar, { ...large, supplyStartDate: '2027-01-01' });
 const calendar2028 = quote(calendar, { ...large, supplyStartDate: '2028-01-01' });

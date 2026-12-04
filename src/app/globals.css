@@ -3192,14 +3192,49 @@ td small {
 .operations-filters label { flex: 1; min-width: 190px; }
 .operations-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 24px; }
 .ticket-problem { min-width: 230px; max-width: 460px; white-space: pre-wrap; overflow-wrap: anywhere; }
-@media print {
-  .quote-archive-print { display: block !important; box-shadow: none; border: 0; }
-  .quote-archive-print .operations-actions { display: none !important; }
+.saved-quote-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(48rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.saved-quote-dialog::backdrop {
+  background: rgb(25 34 42 / 50%);
+}
+
+.saved-quote-dialog-heading {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.saved-quote-dialog-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.saved-quote-dialog .operations-detail {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.quote-archive-print {
+  display: none;
+}
+
+@media screen {
+  body:has(.saved-quote-dialog[open]) { overflow: hidden; }
 }
 
 @media print {
   .print-hidden { display: none !important; }
-  .quote-archive-print { padding: 15mm; }
+  .quote-archive-print { display: block !important; box-shadow: none; border: 0; padding: 15mm; }
 }
 
 .operations-table > h2 { padding: 22px 22px 0; }
