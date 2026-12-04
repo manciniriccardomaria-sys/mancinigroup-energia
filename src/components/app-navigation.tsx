@@ -45,7 +45,7 @@ export function AppNavigation({ primaryItems, menuItems, activeHref, onNavigate 
           event.preventDefault();
           onNavigate(item.href);
         }
-      }}>{item.icon}{item.label}</a>;
+      }}>{item.icon}<span className="nav-label">{item.label}</span></a>;
   }
 
   return <div className="application-navigation">

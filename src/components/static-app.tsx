@@ -1131,14 +1131,15 @@ function AppChrome({
   user: SessionUser;
   view: StaticView;
 }) {
+  const currentPage = navItems.find((item) => item.view === view);
   return (
     <main className="app-shell">
       <header className="topbar">
         <div className="topbar-brand">
-          <div className="brand-mark small">MG</div>
+          <div className="brand-mark small" aria-hidden="true">MG</div>
           <div>
             <p className="eyebrow">Mancini Group</p>
-            <h1>Gestionale Energia</h1>
+            <p className="topbar-app-name">Gestionale Energia</p>
           </div>
         </div>
         <div className="topbar-actions">
@@ -1157,7 +1158,7 @@ function AppChrome({
           navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
         menuItems={["offers", "sources", "commissions", "commission-rules", "users"].flatMap((target) =>
           navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
-        activeHref={navItems.find((item) => item.view === view)?.href}
+        activeHref={currentPage?.href}
         onNavigate={(href) => onNavigate(viewFromPath(href), href)}
       />
       {(["dashboard", "caricamenti", "customers-new", "customers", "tickets"] as StaticView[]).includes(view) && (
@@ -1171,6 +1172,7 @@ function AppChrome({
           ))}
         </nav>
       )}
+      {currentPage && <h1 className="energy-page-title print-hidden">{currentPage.label}</h1>}
       {flash && <div className={`alert ${flash.type}`}>{flash.message}</div>}
       {children}
     </main>
@@ -3607,7 +3609,6 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
       <section className="quote-workbench" inert={saving}>
         <div className="quote-workbench-header quote-header-with-help">
           <div>
-            <p className="eyebrow">Preventivatore</p>
             <h2>Confronto offerte {quoteInput.commodity === "luce" ? "luce" : "gas"}</h2>
           </div>
           <button className="secondary-button quote-instructions-toggle print-hidden" type="button"
@@ -3618,10 +3619,11 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
         </div>
 
         <div className="quote-command-bar">
-          <div className="quote-segment-group" aria-label="Tipologia fornitura">
+          <div className="quote-segment-group" role="group" aria-label="Tipologia fornitura">
             <button
               className={quoteInput.commodity === "luce" ? "active" : ""}
               type="button"
+              aria-pressed={quoteInput.commodity === "luce"}
               onClick={() => updateQuote("commodity", "luce")}
             >
               <Zap size={16} />
@@ -3630,6 +3632,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
             <button
               className={quoteInput.commodity === "gas" ? "active gas" : "gas"}
               type="button"
+              aria-pressed={quoteInput.commodity === "gas"}
               onClick={() => updateQuote("commodity", "gas")}
             >
               <Flame size={16} />
@@ -3637,29 +3640,31 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
             </button>
           </div>
 
-          <div className="quote-segment-group compact" aria-label="Tipo cliente">
+          <div className="quote-segment-group compact" role="group" aria-label="Tipo cliente">
             <button
               className={quoteInput.customerType === "RES" ? "active" : ""}
               type="button"
+              aria-pressed={quoteInput.customerType === "RES"}
               onClick={() => updateQuote("customerType", "RES")}
             >
-              RES
+              Residenziale
             </button>
             <button
               className={quoteInput.customerType === "BUS" ? "active" : ""}
               type="button"
+              aria-pressed={quoteInput.customerType === "BUS"}
               onClick={() => updateQuote("customerType", "BUS")}
             >
-              BUS
+              Business
             </button>
           </div>
 
         </div>
 
         <div className="quote-mode-selector print-hidden" role="group" aria-label="Modello di calcolo">
-          <button className={`secondary-button ${!isFixedExcel && !isFixedCatalog ? "active" : ""}`} type="button" onClick={() => selectCalculationModel("catalog")}>{quoteInput.calculationModel === undefined && initialInput ? "Catalogo attuale" : "Variabile"}</button>
-          <button className={`secondary-button ${isFixedCatalog ? "active" : ""}`} type="button" onClick={() => selectCalculationModel("catalog_fixed")}>Fisso</button>
-          {initialInput?.calculationModel === "fixed_excel" && <button className={`secondary-button ${isFixedExcel ? "active" : ""}`} type="button" onClick={() => selectCalculationModel("fixed_excel")}>Fisso Excel storico</button>}
+          <button className={`secondary-button ${!isFixedExcel && !isFixedCatalog ? "active" : ""}`} type="button" aria-pressed={!isFixedExcel && !isFixedCatalog} onClick={() => selectCalculationModel("catalog")}>{quoteInput.calculationModel === undefined && initialInput ? "Catalogo attuale" : "Variabile"}</button>
+          <button className={`secondary-button ${isFixedCatalog ? "active" : ""}`} type="button" aria-pressed={isFixedCatalog} onClick={() => selectCalculationModel("catalog_fixed")}>Fisso</button>
+          {initialInput?.calculationModel === "fixed_excel" && <button className={`secondary-button ${isFixedExcel ? "active" : ""}`} type="button" aria-pressed={isFixedExcel} onClick={() => selectCalculationModel("fixed_excel")}>Fisso Excel storico</button>}
         </div>
         {isFixedCatalog && <p className="muted-text">Confronta la bolletta attuale con le offerte fisse attive del catalogo. {currentFixedBands
           ? "Il costo attuale usa i prezzi fissi F1/F2/F3 e i consumi inseriti."

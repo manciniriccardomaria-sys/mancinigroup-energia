@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Phone, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, Phone, Upload } from "lucide-react";
 import { addCalendarMonths } from "@/lib/payment-gate";
 import { energyCallSourceLabel } from "@/lib/energy-call-sources";
 import { formatDate, formatDateTime } from "@/lib/normalize";
@@ -68,7 +68,7 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
   }
 
   return <section className="panel energy-call-calendar">
-    <div className="panel-heading"><div><h2><CalendarDays size={25} /> Calendario chiamate</h2>
+    <div className="panel-heading"><div><h2>Pianificazione e richiami</h2>
       <p className="muted-text">Energia · Chiamata a due mesi dall’inizio rapporto. Sabato al venerdì, domenica al lunedì. Calendario attivo dal {formatDate(ENERGY_CALL_TRACKING_START)}; scadenze precedenti escluse.</p></div>
       <span className="status-badge">{trackedCalls.length} clienti</span></div>
     <details className="energy-call-import"><summary><Upload size={17} /> Importa / aggiorna report clienti</summary>

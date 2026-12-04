@@ -12,6 +12,12 @@
   --red: #b42318;
   --shadow: 0 18px 42px rgba(25, 34, 42, 0.10);
   --soft-shadow: 0 8px 22px rgba(25, 34, 42, 0.06);
+  --page-title-size: clamp(1.7rem, 3vw, 2.2rem);
+  --section-title-size: 1.05rem;
+  --item-title-size: .97rem;
+  --dialog-title-size: 1.24rem;
+  --tab-size: .875rem;
+  --tab-line-height: 1.25rem;
 }
 
 * {
@@ -335,13 +341,22 @@ textarea:focus {
   background: #fff;
   color: var(--ink);
   box-shadow: var(--soft-shadow);
-  font-size: 0.96rem;
-  font-weight: 800;
+  padding: .5rem .75rem;
   transition:
     border-color 0.16s ease,
     color 0.16s ease,
     transform 0.16s ease,
     box-shadow 0.16s ease;
+}
+
+.nav-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.application-navigation svg,
+.workspace-links svg {
+  flex-shrink: 0;
 }
 
 .nav-button:hover {
@@ -375,12 +390,10 @@ textarea:focus {
 .nav-grid.nav-count-1 { grid-template-columns: minmax(0, 1fr); }
 
 .nav-button.nav-featured {
-  min-height: 76px;
-  padding: 12px 20px;
+  min-height: 64px;
   border-color: #234fa3;
   background: #234fa3;
   color: #fff;
-  font-size: 1.28rem;
   box-shadow: 0 8px 20px rgba(35, 79, 163, 0.18);
 }
 
@@ -408,7 +421,7 @@ textarea:focus {
 .hamburger-link { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 10px 12px; border-radius: 6px; color: var(--ink); font-weight: 700; text-decoration: none; }
 .hamburger-link:hover, .hamburger-link.active { background: #e6f5ee; color: var(--green-dark); }
 .workspace-links { display: flex; flex-wrap: wrap; gap: 16px; margin: -8px 0 24px; }
-.workspace-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 700; }
+.workspace-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; }
 .workspace-links a:hover, .workspace-links a[aria-current="page"] { color: var(--green-dark); text-decoration: underline; }
 .pending-quotes-panel { border-top: 4px solid #234fa3; }
 .pending-quotes-panel table { min-width: 1050px; }
@@ -426,17 +439,23 @@ textarea:focus {
 @media (max-width: 1000px) {
   .application-navigation { align-items: flex-start; }
   .application-navigation .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nav-button.nav-featured { min-height: 64px; padding: 10px 12px; font-size: 1.12rem; }
   .pending-quote-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 600px) {
   .application-navigation { gap: 8px; }
-  .application-navigation .nav-grid { gap: 8px; }
+  .application-navigation .nav-grid { gap: 8px; align-items: stretch; }
+  .nav-grid:is(.nav-count-1, .nav-count-3, .nav-count-5) > .nav-featured { grid-column: 1 / -1; }
   .hamburger-toggle { min-width: 48px; padding: 0 10px; }
   .hamburger-toggle span { display: none; }
-  .application-navigation .nav-button { font-size: 0.86rem; gap: 6px; }
-  .application-navigation .nav-featured { font-size: 0.98rem; padding: 10px 8px; }
+  .application-navigation .nav-grid > .nav-button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 60px;
+    padding: 6px;
+    text-align: center;
+  }
   .nav-featured svg { width: 20px; height: 20px; }
   .pending-quotes-panel .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .pending-quote-fields { grid-template-columns: minmax(0, 1fr); }
@@ -1530,11 +1549,6 @@ td small {
   margin: 0;
 }
 
-.quote-workbench-header h2 {
-  font-size: clamp(1.45rem, 2.1vw, 2.15rem);
-  line-height: 1.02;
-}
-
 .quote-header-result {
   min-width: 232px;
   display: grid;
@@ -1852,11 +1866,6 @@ td small {
   border-radius: 8px;
   background: #ffffff;
   box-shadow: var(--shadow);
-}
-
-.quote-summary-card h2 {
-  font-size: 1.55rem;
-  line-height: 1.02;
 }
 
 .quote-summary-tags {
@@ -2425,10 +2434,6 @@ td small {
   .personal-commission-section .section-heading {
     margin-bottom: 12px;
     padding: 18px 16px 0;
-  }
-
-  .personal-commission-section .section-heading h2 {
-    font-size: 1.18rem;
   }
 
   .personal-commission-section .section-heading .muted-text {
@@ -3247,7 +3252,14 @@ td small {
 .quote-mode-selector { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
 .quote-mode-selector .active { background: #234fa3; border-color: #234fa3; color: #fff; }
 
-.quote-header-with-help { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.quote-header-with-help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+}
 .quote-instructions-toggle { display: inline-flex; align-items: center; gap: 8px; width: fit-content; }
 .quote-instructions-toggle[aria-expanded="true"] { background: #234fa3; border-color: #234fa3; color: #fff; }
 .quote-instructions { min-width: 0; padding: 20px 24px; border: 1px solid #cfdbef; border-radius: 8px; background: #f4f7fc; color: #243b55; }
@@ -3261,7 +3273,7 @@ td small {
 .quote-instructions th, .quote-instructions td { padding: 10px 12px; border: 1px solid #dbe4ef; text-align: left; white-space: normal; vertical-align: top; line-height: 1.45; }
 .quote-instructions th { background: #e9eff9; color: #243b55; }
 @media (max-width: 680px) {
-  .quote-header-with-help, .quote-instructions-grid { grid-template-columns: minmax(0, 1fr); }
+  .quote-instructions-grid { grid-template-columns: minmax(0, 1fr); }
   .quote-instructions { padding: 16px; }
   .quote-instructions-grid { gap: 16px; }
 }
@@ -3299,7 +3311,7 @@ td small {
 .energy-call-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); border-top: 1px solid #dce5ef; }
 .energy-call-sidebar { padding: 22px; border-right: 1px solid #dce5ef; display: flex; flex-direction: column; gap: 18px; align-self: start; }
 .energy-call-month { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.energy-call-month h3 { text-transform: capitalize; font-size: 18px; }
+.energy-call-month h3 { text-transform: capitalize; }
 .energy-call-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .energy-call-weekday { text-align: center; font-size: 12px; color: #637996; padding: 8px 0; font-weight: 700; }
 .energy-call-day { border: 0; border-radius: 9px; background: transparent; min-height: 54px; padding: 5px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: #243b55; }
@@ -3327,7 +3339,6 @@ td small {
 .energy-call-card { border: 1px solid #dce5ef; border-radius: 12px; padding: 20px; background: white; }
 .energy-call-card.overdue { border-color: #ffc2c5; background: #fffafb; }
 .energy-call-card-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-.energy-call-card-heading h3 { font-size: 19px; }
 .energy-call-overdue-label { font-size: 12px; font-weight: 700; background: #ffe0e2; color: #ae1b1b; padding: 6px 9px; border-radius: 6px; }
 .energy-call-metadata { display: flex; flex-wrap: wrap; gap: 8px 18px; color: #536b88; font-size: 13px; line-height: 1.5; }
 .energy-call-phones { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
@@ -3342,4 +3353,69 @@ td small {
   .energy-call-sidebar { border-right: 0; border-bottom: 1px solid #dce5ef; width: 100%; max-width: 460px; justify-self: center; }
   .energy-call-detail { padding: 16px; }
   .energy-call-calendar > .panel-heading { padding: 18px; }
+}
+
+@media screen {
+  .topbar-app-name {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 750;
+    line-height: 1.3;
+  }
+
+  .energy-page-title,
+  .login-panel h1 {
+    font-size: var(--page-title-size);
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+  }
+
+  .energy-page-title {
+    margin-bottom: 16px;
+  }
+
+  .app-shell h2 {
+    font-size: var(--section-title-size);
+    font-weight: 720;
+    line-height: 1.5;
+  }
+
+  .app-shell .saved-quote-dialog-heading h2 {
+    font-size: var(--dialog-title-size);
+    font-weight: 760;
+    line-height: 1.3;
+  }
+
+  .app-shell :is(.energy-call-card-heading, .energy-call-month, .energy-call-filters,
+    .market-price-title, .quote-band-consumptions, .quote-instructions) h3,
+  .app-shell .offer-status-group > h3 {
+    font-size: var(--item-title-size);
+    font-weight: 745;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .application-navigation :is(.nav-button, .hamburger-link),
+  .workspace-links a,
+  .quote-mode-selector > button,
+  .quote-segment-group > button {
+    font-size: var(--tab-size);
+    font-weight: 700;
+    line-height: var(--tab-line-height);
+  }
+
+  .application-navigation :is(.nav-button, .hamburger-link):focus-visible,
+  .workspace-links a:focus-visible,
+  .quote-mode-selector > button:focus-visible,
+  .quote-segment-group > button:focus-visible {
+    outline: 2px solid #377bcc;
+    outline-offset: 3px;
+  }
+
+  .stat-card strong,
+  .quote-comparison-cell strong,
+  .commission-monthly-table td {
+    font-variant-numeric: tabular-nums;
+  }
 }
