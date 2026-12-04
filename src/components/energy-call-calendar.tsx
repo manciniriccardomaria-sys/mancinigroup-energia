@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock3, Phone, Upload } from "lucide-react";
 import { addCalendarMonths } from "@/lib/payment-gate";
 import { energyCallSourceLabel } from "@/lib/energy-call-sources";
@@ -111,34 +111,51 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
 }
 
 function EnergyCallCard({ call, today, user, mutateStore }: { call: EnergyCall; today: string } & Pick<Props, "user" | "mutateStore">) {
-  const [status, setStatus] = useState(call.status);
-  const [notes, setNotes] = useState(call.notes);
-  const [callbackDate, setCallbackDate] = useState(call.callbackDate ?? "");
+  const [pendingStatus, setPendingStatus] = useState<EnergyCallStatus>();
+  const [editedCallbackDate, setEditedCallbackDate] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const status = pendingStatus ?? call.status;
+  const callbackDate = editedCallbackDate ?? call.callbackDate ?? "";
   const overdue = isOpenEnergyCall(call) && effectiveCallDate(call) < today;
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError("");
+
+  async function saveStatus(nextStatus: EnergyCallStatus, nextCallbackDate?: string) {
+    setSaving(true);
+    setError("");
     try {
-      await mutateStore((draft) => updateEnergyCall(draft, user, call.id, status, notes, callbackDate), "Esito chiamata salvato.");
+      const saved = await mutateStore((draft) => updateEnergyCall(draft, user, call.id, nextStatus, call.notes, nextCallbackDate), "Esito chiamata salvato.");
+      if (saved) {
+        setPendingStatus(undefined);
+        setEditedCallbackDate(undefined);
+      }
     } catch (error) { setError(error instanceof Error ? error.message : "Salvataggio non riuscito."); }
-    finally { setSaving(false); }
+    finally {
+      if (nextStatus !== "da_richiamare") setPendingStatus(undefined);
+      setSaving(false);
+    }
   }
+
+  function changeStatus(nextStatus: EnergyCallStatus) {
+    setError("");
+    setEditedCallbackDate(undefined);
+    setPendingStatus(nextStatus === call.status ? undefined : nextStatus);
+    if (nextStatus !== call.status && nextStatus !== "da_richiamare") void saveStatus(nextStatus);
+  }
+
   return <article className={`energy-call-card${overdue ? " overdue" : ""}`}>
-    <div className="energy-call-card-heading"><h3>{call.customerName}</h3><span className="status-badge">{energyCallStatuses[call.status]}</span>{overdue && <span className="energy-call-overdue-label">Arretrata · {formatDate(effectiveCallDate(call))}</span>}</div>
+    <div className="energy-call-card-heading"><h3>{call.customerName}</h3>
+      <select className="status-badge energy-call-status" aria-label={`Esito chiamata per ${call.customerName}`} value={status} disabled={saving} onChange={(event) => changeStatus(event.target.value as EnergyCallStatus)}>
+        {Object.entries(energyCallStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+      {overdue && <span className="energy-call-overdue-label">Arretrata · {formatDate(effectiveCallDate(call))}</span>}</div>
     <div className="energy-call-metadata"><span><strong>Data prevista:</strong> {formatDate(call.dueDate)}</span><span><strong>Inizio rapporto:</strong> {formatDate(call.relationshipStartDate)}</span><span><strong>Fonte:</strong> {energyCallSourceLabel(call.source)}</span>
-      <span><strong>CF / P. IVA:</strong> {call.fiscalCode}</span>{call.relationshipEndDate && <span><strong>Fine rapporto:</strong> {formatDate(call.relationshipEndDate)}</span>}
-      {call.status === "da_richiamare" && call.callbackDate && <span><strong>Richiamo:</strong> {formatDate(call.callbackDate)}</span>}</div>
+      <span><strong>CF / P. IVA:</strong> {call.fiscalCode}</span>{call.relationshipEndDate && <span><strong>Fine rapporto:</strong> {formatDate(call.relationshipEndDate)}</span>}</div>
     <div className="energy-call-phones">{[call.phone, call.alternatePhone].filter(Boolean).map((phone, index) => <a className="primary-button" href={`tel:${phone.replace(/[^+\d]/g, "")}`} key={index}><Phone size={18} /> {phone}</a>)}{!call.phone && <span className="muted-text">Telefono non presente nel report</span>}</div>
-    <details className="energy-call-manage"><summary>Gestisci chiamata</summary>
-      <form onSubmit={(event) => void submit(event)} className="form-grid compact">
-        <label>Esito<select value={status} onChange={(event) => setStatus(event.target.value as EnergyCallStatus)}>{Object.entries(energyCallStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        {status === "da_richiamare" && <label>Data richiamo<input type="date" min={today} required value={callbackDate} onChange={(event) => setCallbackDate(event.target.value)} /><small>Sabato anticipato al venerdì, domenica al lunedì.</small></label>}
-        <label className="wide-field">Note<textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
-        {error && <p role="alert" className="alert error">{error}</p>}
-        <button className="primary-button" disabled={saving} type="submit">{saving ? "Salvataggio…" : "Salva esito"}</button>
-      </form>
-    </details>
+    {status === "da_richiamare" && <form className="energy-call-callback" onSubmit={(event) => { event.preventDefault(); void saveStatus(status, callbackDate); }}>
+      <label>Data richiamo<input type="date" min={today} required value={callbackDate} disabled={saving} onChange={(event) => setEditedCallbackDate(event.target.value)} /></label>
+      <button className="primary-button" disabled={saving || (call.status === status && callbackDate === call.callbackDate)} type="submit">{saving ? "Salvataggio…" : "Salva richiamo"}</button>
+    </form>}
+    {error && <p role="alert" className="alert error">{error}</p>}
     {call.notes && <p className="energy-call-notes">{call.notes}</p>}
     {!!call.history.length && <details className="energy-call-history"><summary>Storico ({call.history.length})</summary><ol>{call.history.slice().reverse().map((action, index) => <li key={index}><strong>{energyCallStatuses[action.status]}</strong> · {formatDateTime(action.at)} · {action.by}{action.callbackDate && <> · Richiamo {formatDate(action.callbackDate)}</>}{action.notes && <p>{action.notes}</p>}</li>)}</ol></details>}
   </article>;

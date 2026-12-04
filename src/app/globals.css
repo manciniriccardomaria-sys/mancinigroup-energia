@@ -3339,12 +3339,14 @@ td small {
 .energy-call-card { border: 1px solid #dce5ef; border-radius: 12px; padding: 20px; background: white; }
 .energy-call-card.overdue { border-color: #ffc2c5; background: #fffafb; }
 .energy-call-card-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.energy-call-status { width: auto; max-width: 100%; min-height: 34px; padding: 4px 8px; border-color: #d3e2f6; background: #edf4ff; color: var(--blue); cursor: pointer; }
+.energy-call-status:disabled { cursor: wait; }
 .energy-call-overdue-label { font-size: 12px; font-weight: 700; background: #ffe0e2; color: #ae1b1b; padding: 6px 9px; border-radius: 6px; }
 .energy-call-metadata { display: flex; flex-wrap: wrap; gap: 8px 18px; color: #536b88; font-size: 13px; line-height: 1.5; }
 .energy-call-phones { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 .energy-call-phones a { text-decoration: none; }
-.energy-call-manage summary, .energy-call-history summary { cursor: pointer; color: #16477c; font-weight: 650; padding: 8px 0; }
-.energy-call-manage form { margin-top: 12px; }
+.energy-call-callback { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.energy-call-history summary { cursor: pointer; color: #16477c; font-weight: 650; padding: 8px 0; }
 .energy-call-history ol { padding-left: 20px; font-size: 13px; color: #536b88; }
 .energy-call-history li { margin: 10px 0; }
 .energy-call-notes, .energy-call-history p { white-space: pre-wrap; overflow-wrap: anywhere; }
