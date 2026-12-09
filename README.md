@@ -94,7 +94,7 @@ Verifica funzionale: `pnpm test:operations`, `pnpm test:pending-quotes` e `pnpm 
 
 Disponibile in `/call-calendar/` per admin e operativo. Importa il report clienti con `Contraente` in A e `Iniz. Rapp.` in I: una chiamata per codice fiscale/P. IVA e data di inizio rapporto, programmata dopo due mesi di calendario (fine mese adattato), con sabato anticipato al venerdì e domenica spostata al lunedì. Tutte le fonti sono gestite nell'area operativa, senza la funzione “Aiuta altre fonti”.
 
-La campagna **Benvenuto Mancini Energia** parte il **10 dicembre 2026**. Le chiamate con scadenza anteriore sono pianificate per il giorno di avvio. Le chiamate aperte restano visibili nel giorno corrente dopo la loro scadenza.
+La campagna **Benvenuto Mancini Energia** include le chiamate con data di calendario dal **10 dicembre 2026**, dopo lo spostamento delle scadenze del fine settimana. Le chiamate della campagna restano visibili nel giorno corrente se ancora aperte dopo la loro scadenza.
 
 Il calendario include telefono cliccabile, ricerca, filtri per esito e fonte, arretrati visibili oggi, note, richiami con data e storico delle azioni. Le chiamate restano consultabili nella data originale, nelle date dei richiami e delle azioni. La reimportazione aggiorna i dati senza cancellare esiti, note o storico; le righe non più presenti nel report restano conservate. Righe senza identità fiscale o data valida vengono segnalate ed escluse; i clienti senza telefono rimangono visibili.
 

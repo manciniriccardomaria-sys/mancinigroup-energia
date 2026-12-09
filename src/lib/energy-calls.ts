@@ -80,7 +80,7 @@ function reportDate(value: unknown, date1904: boolean) {
   return match ? `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}` : text;
 }
 
-export type EnergyCallReport = { calls: EnergyCall[]; totalRows: number; skippedRows: number; duplicateRows: number; missingPhones: number };
+export type EnergyCallReport = { calls: EnergyCall[]; totalRows: number; skippedRows: number; duplicateRows: number; excludedBeforeStart: number; missingPhones: number };
 
 export function parseEnergyCallReport(input: Uint8Array | ArrayBuffer, fileName: string, now = new Date().toISOString()): EnergyCallReport {
   const workbook = XLSX.read(input, { type: "array", cellDates: false });
@@ -123,12 +123,13 @@ export function parseEnergyCallReport(input: Uint8Array | ArrayBuffer, fileName:
       id, campaign: ENERGY_CALL_CAMPAIGN, customerName, fiscalCode, phone: mobile || landline, alternatePhone: mobile && landline !== mobile ? landline : "",
       source: normalized(row[sourceColumn]), relationshipStartDate: startDate,
       ...(validCallDate(endDate) ? { relationshipEndDate: endDate } : {}),
-      dueDate: dueDate < ENERGY_CALL_TRACKING_START ? ENERGY_CALL_TRACKING_START : dueDate,
+      dueDate,
       status: "da_chiamare", notes: "", history: [], importedFrom: fileName, importedAt: now
     });
   }
-  return { calls: [...calls.values()], totalRows: nonemptyRows.length, skippedRows, duplicateRows,
-    missingPhones: [...calls.values()].filter((call) => !call.phone).length };
+  const scheduledCalls = [...calls.values()].filter(isTrackedEnergyCall);
+  return { calls: scheduledCalls, totalRows: nonemptyRows.length, skippedRows, duplicateRows,
+    excludedBeforeStart: calls.size - scheduledCalls.length, missingPhones: scheduledCalls.filter((call) => !call.phone).length };
 }
 
 export function mergeEnergyCalls(existing: EnergyCall[], incoming: EnergyCall[]) {

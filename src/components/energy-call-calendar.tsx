@@ -52,7 +52,9 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
     setBusy(true);
     try {
       const parsed = parseEnergyCallReport(await file.arrayBuffer(), file.name);
-      if (!parsed.calls.length) throw new Error("Nessun cliente con codice fiscale e data inizio rapporto validi.");
+      if (!parsed.calls.length) throw new Error(parsed.excludedBeforeStart
+        ? `Il report contiene solo scadenze anteriori al ${formatDate(ENERGY_CALL_TRACKING_START)}.`
+        : "Nessun cliente con codice fiscale e data inizio rapporto validi.");
       setReport(parsed); setFileName(file.name);
     } catch (error) { setError(error instanceof Error ? error.message : "Lettura del file non riuscita."); }
     finally { setBusy(false); }
@@ -70,13 +72,13 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
 
   return <section className="panel energy-call-calendar">
     <div className="panel-heading"><div><h2>{ENERGY_CALL_CAMPAIGN}</h2>
-      <p className="muted-text">Chiamate a due mesi dall’inizio del rapporto. Sabato al venerdì, domenica al lunedì. Le scadenze anteriori all’avvio sono previste per il {formatDate(ENERGY_CALL_TRACKING_START)}.</p></div>
+      <p className="muted-text">Chiamate a due mesi dall’inizio del rapporto. Sabato al venerdì, domenica al lunedì. Sono incluse le scadenze dal {formatDate(ENERGY_CALL_TRACKING_START)}.</p></div>
       <span className="status-badge">{trackedCalls.length} clienti</span></div>
     <details className="energy-call-import"><summary><Upload size={17} /> Importa / aggiorna report clienti</summary>
       <p className="muted-text">Usa il report con “Iniz. Rapp.” in colonna I. Ogni cliente genera una chiamata; gli aggiornamenti conservano esiti, note e richiami. I clienti assenti dal nuovo report restano nello storico.</p>
       <label>Report Excel<input type="file" accept=".xlsx,.xls" disabled={busy} onChange={(event) => void readReport(event.target.files?.[0])} /></label>
       {report && <div className="energy-call-preview"><strong>{fileName}</strong>
-        <p>{report.totalRows} righe · {report.calls.length} chiamate · {report.skippedRows} righe non valide · {report.duplicateRows} duplicati · {report.missingPhones} senza telefono</p>
+        <p>{report.totalRows} righe · {report.calls.length} chiamate · {report.excludedBeforeStart} scadenze prima dell’avvio · {report.skippedRows} righe non valide · {report.duplicateRows} duplicati · {report.missingPhones} senza telefono</p>
         <button className="primary-button" disabled={busy} onClick={() => void importReport()}>{busy ? "Importazione…" : "Importa chiamate"}</button></div>}
     </details>
     {error && <p className="alert error" role="alert">{error}</p>}

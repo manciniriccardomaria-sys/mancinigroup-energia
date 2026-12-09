@@ -8,25 +8,25 @@ require.extensions[".ts"] = (module, filename) => {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText, filename);
 };
-const { ENERGY_CALL_TRACKING_START, energyCallDueDate, parseEnergyCallReport, mergeEnergyCalls, isOpenEnergyCall, effectiveCallDate, italyDate } = require("../src/lib/energy-calls.ts");
+const { ENERGY_CALL_TRACKING_START, parseEnergyCallReport, mergeEnergyCalls, isOpenEnergyCall, effectiveCallDate, italyDate } = require("../src/lib/energy-calls.ts");
 
 async function main() {
   const filePath = process.argv[2];
   if (!filePath || filePath.startsWith("--")) throw new Error("Indica il percorso del report Excel.");
   const report = parseEnergyCallReport(fs.readFileSync(filePath), require("node:path").basename(filePath));
-  if (!report.calls.length) throw new Error("Nessuna chiamata valida nel report.");
   const replace = process.argv.includes("--replace");
   const today = italyDate();
   console.log(JSON.stringify({ totalRows: report.totalRows, calls: report.calls.length, skippedRows: report.skippedRows,
     duplicateRows: report.duplicateRows, missingPhones: report.missingPhones,
     onLaunch: report.calls.filter((call) => call.dueDate === ENERGY_CALL_TRACKING_START).length,
-    movedToLaunch: report.calls.filter((call) => energyCallDueDate(call.relationshipStartDate) < ENERGY_CALL_TRACKING_START).length,
+    excludedBeforeStart: report.excludedBeforeStart,
     overdue: report.calls.filter((call) => isOpenEnergyCall(call) && effectiveCallDate(call) < today).length,
     today: report.calls.filter((call) => call.dueDate === today).length,
     future: report.calls.filter((call) => call.dueDate > today).length,
     weekendCalls: report.calls.filter((call) => [0, 6].includes(new Date(`${call.dueDate}T12:00:00Z`).getUTCDay())).length,
     replace, apply: process.argv.includes("--apply") }));
   if (!process.argv.includes("--apply")) return;
+  if (!report.calls.length) throw new Error("Nessuna chiamata pianificabile nel report.");
   const { loadProductionEnv, firebaseServiceAccount } = await import("./firebase-env.mjs");
   await loadProductionEnv();
   initializeApp({ credential: cert(firebaseServiceAccount()) });
