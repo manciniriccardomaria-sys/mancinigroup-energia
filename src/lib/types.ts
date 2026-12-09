@@ -362,6 +362,7 @@ export type EnergyCallAction = {
 
 export type EnergyCall = {
   id: string;
+  campaign?: string;
   customerName: string;
   fiscalCode: string;
   phone: string;
