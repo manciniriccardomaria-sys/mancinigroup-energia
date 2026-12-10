@@ -1003,7 +1003,7 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
   const view = canUseView(sessionUser, requestedView) ? requestedView : firstViewForUser(sessionUser);
 
   return (
-    <AppChrome user={sessionUser} view={view} flash={visibleFlash} onLogout={handleLogout} onNavigate={navigateToView} onAppSwitch={openOtherApp}>
+    <AppChrome user={sessionUser} view={view} flash={visibleFlash} onLogout={handleLogout} onNavigate={navigateToView} onAppSwitch={openOtherApp} switchNotice={switchNotice}>
       {(view === "dashboard" || view === "preventivatore") && <MarketPricesPanel />}
       {view === "dashboard" && (isPersonalUser(sessionUser)
         ? <CollaboratorDashboard store={store} user={sessionUser} />
@@ -1131,6 +1131,7 @@ function AppChrome({
   onAppSwitch,
   onNavigate,
   onLogout,
+  switchNotice,
   user,
   view
 }: {
@@ -1139,6 +1140,7 @@ function AppChrome({
   onAppSwitch: MouseEventHandler<HTMLAnchorElement>;
   onNavigate: (view: StaticView, href: string) => void;
   onLogout: () => Promise<void>;
+  switchNotice: string;
   user: SessionUser;
   view: StaticView;
 }) {
@@ -1189,6 +1191,7 @@ function AppChrome({
       )}
       {currentPage && <h1 className="energy-page-title print-hidden">{currentPage.label}</h1>}
       {flash && <div className={`alert ${flash.type}`}>{flash.message}</div>}
+      {switchNotice && <div className="alert" role="status">{switchNotice}</div>}
       {children}
     </main>
   );
