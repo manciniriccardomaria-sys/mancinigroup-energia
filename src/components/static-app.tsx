@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { AppNavigation } from "./app-navigation";
+import { appSwitchPilotEmail, otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
 import { PendingQuotesPanel } from "./pending-quotes-panel";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
@@ -10,6 +11,7 @@ import { MarketPricesPanel } from "./market-prices-panel";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { completePendingQuote } from "@/lib/pending-quotes";
 import {
+  ArrowUpRight,
   BadgeEuro,
   BarChart3,
   Calculator,
@@ -38,6 +40,7 @@ import {
 } from "lucide-react";
 import {
   type FormEvent,
+  type MouseEventHandler,
   type ReactNode,
   useEffect,
   useId,
@@ -671,6 +674,7 @@ function withTimeout<T>(promise: Promise<T>, milliseconds: number, message: stri
 export function StaticApp({ initialView }: { initialView: StaticView }) {
   const useLocalAuth = localAuthEnabled();
   const firebaseEnabled = hasFirebaseClientConfig() && !useLocalAuth;
+  const { openOtherApp, switching, switchError } = useAppSwitch(firebaseEnabled ? firebaseAuth() : null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseAuthUser | null>(null);
   const [localUser, setLocalUser] = useState<SessionUser | null>(null);
   const [authReady, setAuthReady] = useState(useLocalAuth || !firebaseEnabled);
@@ -953,8 +957,13 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
     window.scrollTo({ top: 0 });
   }
 
+  if (switching) {
+    return <main className="app-shell"><p role="status">Accesso a Energia…</p></main>;
+  }
+
+  const visibleFlash: Flash | null = flash ?? (switchError ? { type: "error", message: switchError } : null);
   if (initialView === "login" && !sessionUser) {
-    return <LoginScreen flash={flash} onLogin={handleLogin} useLocalAuth={useLocalAuth} />;
+    return <LoginScreen flash={visibleFlash} onLogin={handleLogin} useLocalAuth={useLocalAuth} />;
   }
 
   if (!authReady || !dataReady) {
@@ -976,7 +985,7 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
   if (!sessionUser || !store) {
     return (
       <LoginScreen
-        flash={flash}
+        flash={visibleFlash}
         onLogin={handleLogin}
         useLocalAuth={useLocalAuth}
         warning={
@@ -994,7 +1003,7 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
   const view = canUseView(sessionUser, requestedView) ? requestedView : firstViewForUser(sessionUser);
 
   return (
-    <AppChrome user={sessionUser} view={view} flash={flash} onLogout={handleLogout} onNavigate={navigateToView}>
+    <AppChrome user={sessionUser} view={view} flash={visibleFlash} onLogout={handleLogout} onNavigate={navigateToView} onAppSwitch={openOtherApp}>
       {(view === "dashboard" || view === "preventivatore") && <MarketPricesPanel />}
       {view === "dashboard" && (isPersonalUser(sessionUser)
         ? <CollaboratorDashboard store={store} user={sessionUser} />
@@ -1119,6 +1128,7 @@ function LoadErrorScreen({
 function AppChrome({
   children,
   flash,
+  onAppSwitch,
   onNavigate,
   onLogout,
   user,
@@ -1126,6 +1136,7 @@ function AppChrome({
 }: {
   children: ReactNode;
   flash: Flash | null;
+  onAppSwitch: MouseEventHandler<HTMLAnchorElement>;
   onNavigate: (view: StaticView, href: string) => void;
   onLogout: () => Promise<void>;
   user: SessionUser;
@@ -1148,6 +1159,12 @@ function AppChrome({
             <span>{user.name}</span>
             <strong>{roleLabels[user.role]}</strong>
           </div>
+          {user.email.toLowerCase() === appSwitchPilotEmail && (
+            <a className="secondary-button topbar-app-switch" href={otherAppUrl} onClick={onAppSwitch}>
+              <ArrowUpRight size={16} aria-hidden="true" />
+              <span>Passa a Frontline</span>
+            </a>
+          )}
           <button className="icon-button" type="button" onClick={() => void onLogout()} title="Esci">
             <LogOut size={19} />
           </button>

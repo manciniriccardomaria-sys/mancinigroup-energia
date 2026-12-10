@@ -314,6 +314,11 @@ textarea:focus {
 
 .topbar-actions {
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topbar-app-switch {
+  white-space: nowrap;
 }
 
 .nav-grid {
