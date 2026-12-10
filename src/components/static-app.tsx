@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { AppNavigation } from "./app-navigation";
-import { appSwitchPilotEmail, otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
+import { otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
 import { PendingQuotesPanel } from "./pending-quotes-panel";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
@@ -674,7 +674,7 @@ function withTimeout<T>(promise: Promise<T>, milliseconds: number, message: stri
 export function StaticApp({ initialView }: { initialView: StaticView }) {
   const useLocalAuth = localAuthEnabled();
   const firebaseEnabled = hasFirebaseClientConfig() && !useLocalAuth;
-  const { openOtherApp, switching, switchError } = useAppSwitch(firebaseEnabled ? firebaseAuth() : null);
+  const { openOtherApp, switching, switchError, switchNotice } = useAppSwitch(firebaseEnabled ? firebaseAuth() : null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseAuthUser | null>(null);
   const [localUser, setLocalUser] = useState<SessionUser | null>(null);
   const [authReady, setAuthReady] = useState(useLocalAuth || !firebaseEnabled);
@@ -963,7 +963,7 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
 
   const visibleFlash: Flash | null = flash ?? (switchError ? { type: "error", message: switchError } : null);
   if (initialView === "login" && !sessionUser) {
-    return <LoginScreen flash={visibleFlash} onLogin={handleLogin} useLocalAuth={useLocalAuth} />;
+    return <LoginScreen flash={visibleFlash} onLogin={handleLogin} useLocalAuth={useLocalAuth} warning={switchNotice} />;
   }
 
   if (!authReady || !dataReady) {
@@ -989,11 +989,11 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
         onLogin={handleLogin}
         useLocalAuth={useLocalAuth}
         warning={
-          useLocalAuth
+          switchNotice || (useLocalAuth
             ? undefined
             : firebaseEnabled
             ? "Accesso effettuato, ma l'utente non e configurato nel gestionale."
-            : "Config Firebase mancante per la produzione."
+            : "Config Firebase mancante per la produzione.")
         }
       />
     );
@@ -1159,12 +1159,10 @@ function AppChrome({
             <span>{user.name}</span>
             <strong>{roleLabels[user.role]}</strong>
           </div>
-          {user.email.toLowerCase() === appSwitchPilotEmail && (
-            <a className="secondary-button topbar-app-switch" href={otherAppUrl} onClick={onAppSwitch}>
-              <ArrowUpRight size={16} aria-hidden="true" />
-              <span>Passa a Frontline</span>
-            </a>
-          )}
+          <a className="secondary-button topbar-app-switch" href={otherAppUrl} onClick={onAppSwitch}>
+            <ArrowUpRight size={16} aria-hidden="true" />
+            <span>Passa a Frontline</span>
+          </a>
           <button className="icon-button" type="button" onClick={() => void onLogout()} title="Esci">
             <LogOut size={19} />
           </button>
