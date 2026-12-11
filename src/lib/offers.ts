@@ -1,5 +1,6 @@
 import type { AgencyMarginImportRow, Commodity } from "./types";
 import { metOfferCatalog } from "./met-offers";
+import { alperiaOfferCatalog, type AlperiaTerms } from "./alperia-offers";
 
 type OfferCustomerType = AgencyMarginImportRow["customerType"];
 
@@ -63,10 +64,11 @@ export type OfferCatalogItem = {
   commissionBaseSpread?: number;
   fixedAgencyCommission?: number;
   lightLosses?: Partial<LightLossConfiguration>;
-  supplier?: "AGF" | "MET";
+  supplier?: "AGF" | "MET" | "ALPERIA";
   fixedPrices?: BandPrices;
   requiresBands?: boolean;
   met?: MetOfferTerms;
+  alperia?: AlperiaTerms;
 };
 
 export const offerCatalog: OfferCatalogItem[] = [
@@ -421,14 +423,20 @@ export function defaultQuoteOffers(): ManagedOffer[] {
     ...[...catalog.values()].map((offer): ManagedOffer => ({
       ...offer, id: offer.code, active: true, pricingType: "variable"
     })),
-    ...metOfferCatalog.map((offer): ManagedOffer => ({ ...offer, id: offer.code, active: offer.active ?? true }))
+    ...[...metOfferCatalog, ...alperiaOfferCatalog].map((offer): ManagedOffer => ({ ...offer, id: offer.code, active: offer.active ?? true }))
   ];
 }
 
+const currentAlperiaCodes = new Set(alperiaOfferCatalog.map(offer => offer.code));
 const currentMetCodes = new Set(metOfferCatalog.map(offer => offer.code));
 
 export function isMetOffer(offer: Pick<OfferCatalogItem, "supplier" | "met" | "code">) {
   return offer.supplier === "MET" || Boolean(offer.met) || offer.code?.trim().startsWith("026846");
+}
+
+export function isAlperiaOffer(offer: Pick<OfferCatalogItem, "supplier" | "alperia" | "code" | "offerEasy">) {
+  return offer.supplier === "ALPERIA" || Boolean(offer.alperia) || offer.code?.trim().startsWith("045427") ||
+    /^(?:alperia|felix)\b/i.test(offer.offerEasy?.trim() ?? "");
 }
 
 // Firestore and local stores can still contain overrides from older listini.
@@ -438,6 +446,9 @@ export function normalizeManagedOffers(offers: ManagedOffer[] = []): ManagedOffe
     if (isMetOffer(offer)) {
       if (!currentMetCodes.has(offer.code) || !offer.met) continue;
       merged.set(offer.code, { ...offer, id: offer.code, supplier: "MET" });
+    } else if (isAlperiaOffer(offer)) {
+      if (!currentAlperiaCodes.has(offer.code) || !offer.alperia) continue;
+      merged.set(offer.code, { ...offer, id: offer.code, supplier: "ALPERIA" });
     } else {
       merged.set(offer.id, offer);
     }

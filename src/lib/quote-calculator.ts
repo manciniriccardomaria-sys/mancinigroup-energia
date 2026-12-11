@@ -1,6 +1,7 @@
 import { defaultQuoteOffers, lightLossesForOffer, type LightLossConfiguration, type OfferCatalogItem } from "./offers";
 import type { Commodity, MarketVariable } from "./types";
 import { calculateMetOffer, metCommission, metMonthlyPcv, offerPriceLabel } from "./met-calculator";
+import { alperiaGasPrice, alperiaPriceLabel, alperiaQuoteTerms } from "./alperia-calculator";
 import { calculateFixedExcelQuote } from "./fixed-excel-calculator";
 
 // Fonte formule: fogli SIMULATORE_LUCE e SIMULATORE_GAS. Il foglio veloce non guida il calcolo.
@@ -178,7 +179,7 @@ function uniqueOffers(commodity: QuoteCommodity, catalog: OfferCatalogItem[]) {
   return sourceOffers
     .filter((offer) => offer.commodity === commodity && offer.active !== false)
     .filter((offer) => {
-      const key = `${offer.customerType}|${offer.offerEasy}|${offer.pcv}|${offer.spread}|${offer.pricingType}|${offer.fixedPrice}|${JSON.stringify(offer.fixedPrices)}|${JSON.stringify(offer.met)}|${JSON.stringify(lightLossesForOffer(offer))}`;
+      const key = `${offer.customerType}|${offer.offerEasy}|${offer.pcv}|${offer.spread}|${offer.pricingType}|${offer.fixedPrice}|${JSON.stringify(offer.fixedPrices)}|${JSON.stringify(offer.met)}|${JSON.stringify(offer.alperia)}|${JSON.stringify(lightLossesForOffer(offer))}`;
 
       if (seen.has(key)) {
         return false;
@@ -202,6 +203,7 @@ function selectedOffer(
 ) {
   return (
     offers.find((offer) => offer.code === selectedOfferCode) ??
+    offers.find((offer) => offer.customerType === preferredCustomerType && !offer.alperia) ??
     offers.find((offer) => offer.customerType === preferredCustomerType) ??
     offers[0]
   );
@@ -268,7 +270,7 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
     punF2: marketValue(variables, "pun_f2", item.monthKey, warnings),
     punF3: marketValue(variables, "pun_f3", item.monthKey, warnings)
   }));
-  function periodMarketCost(losses: LightLossConfiguration) {
+  function periodMarketCost(losses: LightLossConfiguration, imbalance = LIGHT_IMBALANCE) {
     let punPeriodCost = 0;
     const marketCost = monthMarketValues.reduce((sum, item) => {
       const { consumption, capacity, dispatching, punMono, punF1, punF2, punF3 } = item;
@@ -279,7 +281,7 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
       return sum + punCost +
         consumption.total * (losses.capacity ? lossFactor : 1) * capacity +
         consumption.total * (losses.dispatching ? lossFactor : 1) * dispatching +
-        consumption.total * LIGHT_IMBALANCE;
+        consumption.total * imbalance;
     }, 0);
     return { marketCost, punPeriodCost };
   }
@@ -320,9 +322,20 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
   const results = offers.map((offer) => {
     const fixed = offer.pricingType === "fixed";
     const losses = lightLossesForOffer(offer);
-    const offerMarket = periodMarketCost(losses);
+    // Le CTE Alperia riportano dispacciamento e capacità, entrambi su consumi con perdite.
+    const offerMarket = periodMarketCost(losses, offer.alperia ? 0 : LIGHT_IMBALANCE);
+    const alperia = offer.alperia ? alperiaQuoteTerms(offer, input.quoteDate, annualConsumption) : undefined;
+    const fallbackSpreads = offer.alperia?.indexedFallbackSpreads;
+    const quartHourly = Boolean(fallbackSpreads) && input.lightHourlyMeter === true;
+    const usesBands = input.lightConsumptionMode === "fasce";
+    const spread = fallbackSpreads && !quartHourly ? (usesBands ? fallbackSpreads.bands : fallbackSpreads.mono) : offer.spread;
+    if (quartHourly) {
+      alperia?.notices.push(`Stima quartoraria con PUN mensile ${usesBands ? "per fasce" : "monorario"}, secondo i consumi inseriti.`);
+    }
+    const commercialPerKwh = offer.alperia?.commercialPerKwh ?? 0;
+    if (commercialPerKwh) alperia?.notices.push(`La quota consumi include la CVS variabile di ${commercialPerKwh.toLocaleString("it-IT", { maximumFractionDigits: 6 })} €/kWh.`);
     const met = offer.met ? calculateMetOffer(offer, input, monthConsumptions, variables, lossFactor, annualConsumption) : undefined;
-    const issues = [...(met?.issues ?? [])];
+    const issues = [...(met?.issues ?? []), ...(alperia?.issues ?? [])];
     if (!met && offer.requiresBands && (input.lightConsumptionMode !== "fasce" || input.lightBandsComplete === false)) {
       issues.push("Compila i consumi F1, F2 e F3 per questa tariffa.");
     }
@@ -331,11 +344,12 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
       issues.push("I consumi delle tre fasce devono essere numeri non negativi.");
     }
     const pcv = offer.met ? metMonthlyPcv(offer, annualConsumption) : offer.pcv;
-    const quotaConsumi = met ? met.quotaConsumi : fixed
-      ? (offer.fixedPrices ? monthConsumptions.reduce((sum, item) => sum +
-          item.consumption.f1 * offer.fixedPrices!.f1 + item.consumption.f2 * offer.fixedPrices!.f2 + item.consumption.f3 * offer.fixedPrices!.f3, 0)
+    const bandPrices = offer.fixedPrices && (!alperia || usesBands) ? offer.fixedPrices : undefined;
+    const quotaConsumi = met ? met.quotaConsumi : (fixed
+      ? (bandPrices ? monthConsumptions.reduce((sum, item) => sum +
+          item.consumption.f1 * bandPrices.f1 + item.consumption.f2 * bandPrices.f2 + item.consumption.f3 * bandPrices.f3, 0)
           : totalConsumption * (offer.fixedPrice ?? 0)) * (losses.fixedPrice ? lossFactor : 1) + offerMarket.marketCost - offerMarket.punPeriodCost
-      : offerMarket.marketCost + totalConsumption * (losses.spread ? lossFactor : 1) * offer.spread;
+      : offerMarket.marketCost + totalConsumption * (losses.spread ? lossFactor : 1) * spread) + totalConsumption * commercialPerKwh;
     // Le quote consumi includono già le perdite previste per ogni componente.
     // Annualizzare la differenza in euro, senza rimuovere di nuovo quelle perdite.
     const annualDifference =
@@ -343,7 +357,7 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
         ((quotaConsumi - currentSpend) / (totalConsumption || 1)) * annualConsumption) +
       (pcv - input.currentPcv) * 12;
     const commission = offer.met ? metCommission(offer, annualConsumption) : undefined;
-    const agencyCommission = offer.met ? commission ?? 0 :
+    const agencyCommission = offer.met ? commission ?? 0 : alperia ? offer.fixedAgencyCommission ?? 0 :
       offer.fixedAgencyCommission ?? (offer.pcv * 12 * (offer.commissionRate ?? AGENCY_RATE) +
       Math.max(0, (fixed ? 0 : offer.spread) - (offer.commissionBaseSpread ?? LIGHT_COMMISSION_BASE_SPREAD)) * annualConsumption * (offer.commissionRate ?? AGENCY_RATE));
 
@@ -352,7 +366,7 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
       offerName: offer.offerEasy,
       customerType: offer.customerType,
       pcv,
-      spread: offer.spread,
+      spread,
       pricingType: offer.pricingType ?? "variable",
       fixedPrice: offer.fixedPrice,
       quotaConsumi,
@@ -360,12 +374,13 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
       annualSaving: round2(-annualDifference),
       agencyCommission: round2(agencyCommission),
       lightLosses: losses,
-      priceLabel: met?.priceLabel ?? (offer.fixedPrices ? offerPriceLabel(offer, lossFactor) : undefined),
+      priceLabel: alperia ? alperiaPriceLabel(offer, lossFactor, input.lightConsumptionMode, spread)
+        : met?.priceLabel ?? (offer.fixedPrices ? offerPriceLabel(offer, lossFactor) : undefined),
       available: issues.length === 0,
       issues: [...new Set(issues)],
-      notices: met?.notices,
+      notices: alperia?.notices ?? met?.notices,
       requiresBands: offer.requiresBands,
-      commissionKnown: offer.met ? commission !== undefined : true,
+      commissionKnown: offer.met ? commission !== undefined : !alperia || offer.fixedAgencyCommission !== undefined,
       selected: offer.code === offerToSelect?.code
     };
   });
@@ -429,13 +444,21 @@ function calculateGasQuote(input: EnergyQuoteInput, variables: MarketVariable[],
     const met = offer.met ? calculateMetOffer(offer, input, monthConsumptions.map(item => ({ monthKey: item.monthKey, consumption: { total: item.consumption } })), variables, 1, annualConsumption) : undefined;
     const pcv = offer.met ? metMonthlyPcv(offer, annualConsumption) : offer.pcv;
     const effectiveSpread = fixed ? (offer.fixedPrice ?? 0) - weightedPsv : offer.spread;
-    const annualDifference = met
+    const alperia = offer.alperia ? alperiaQuoteTerms(offer, input.quoteDate, annualConsumption) : undefined;
+    const pcs = input.gasPcs ?? 0.03852;
+    const validPcs = Number.isFinite(pcs) && pcs > 0;
+    if (!validPcs) alperia?.issues.push("Inserisci un PCS gas positivo in GJ/Smc.");
+    if (pcs === 0.03852) alperia?.notices.push("PCS al riferimento CTE di 0,03852 GJ/Smc. Verifica il valore in bolletta.");
+    const alperiaPrice = alperia ? alperiaGasPrice(offer, weightedPsv, validPcs ? pcs : 0.03852) : undefined;
+    const annualDifference = alperiaPrice !== undefined
+      ? (alperiaPrice - effectiveAveragePrice) * annualConsumption + (pcv - input.currentPcv) * 12
+      : met
       ? met.annualConsumptionCost - currentSpend / (totalConsumption || 1) * annualConsumption + (pcv - input.currentPcv) * 12
       : input.calculationModel === "catalog_fixed"
       ? ((fixed ? offer.fixedPrice ?? 0 : weightedPsv + offer.spread) - effectiveAveragePrice) * annualConsumption + (offer.pcv - input.currentPcv) * 12
       : (effectiveSpread - currentSpread) * annualConsumption + (offer.pcv - input.currentPcv) * 12;
     const commission = offer.met ? metCommission(offer, annualConsumption) : undefined;
-    const agencyCommission = offer.met ? commission ?? 0 :
+    const agencyCommission = offer.met ? commission ?? 0 : alperia ? offer.fixedAgencyCommission ?? 0 :
       offer.fixedAgencyCommission ?? (offer.pcv * 12 * (offer.commissionRate ?? AGENCY_RATE) +
       Math.max(0, (fixed ? 0 : offer.spread) - (offer.commissionBaseSpread ?? GAS_COMMISSION_BASE_SPREAD)) * annualConsumption * (offer.commissionRate ?? AGENCY_RATE));
 
@@ -447,15 +470,15 @@ function calculateGasQuote(input: EnergyQuoteInput, variables: MarketVariable[],
       spread: offer.spread,
       pricingType: offer.pricingType ?? "variable",
       fixedPrice: offer.fixedPrice,
-      quotaConsumi: met ? met.quotaConsumi : fixed ? totalConsumption * (offer.fixedPrice ?? 0) : psvCost + totalConsumption * offer.spread,
+      quotaConsumi: alperiaPrice !== undefined ? totalConsumption * alperiaPrice : met ? met.quotaConsumi : fixed ? totalConsumption * (offer.fixedPrice ?? 0) : psvCost + totalConsumption * offer.spread,
       annualDifference: round2(annualDifference),
       annualSaving: round2(-annualDifference),
       agencyCommission: round2(agencyCommission),
-      priceLabel: met?.priceLabel,
-      available: !met?.issues.length,
-      issues: met?.issues,
-      notices: met?.notices,
-      commissionKnown: offer.met ? commission !== undefined : true,
+      priceLabel: alperia ? alperiaPriceLabel(offer) : met?.priceLabel,
+      available: !(alperia?.issues ?? met?.issues)?.length,
+      issues: alperia?.issues ?? met?.issues,
+      notices: alperia?.notices ?? met?.notices,
+      commissionKnown: offer.met ? commission !== undefined : !alperia || offer.fixedAgencyCommission !== undefined,
       selected: offer.code === offerToSelect?.code
     };
   });

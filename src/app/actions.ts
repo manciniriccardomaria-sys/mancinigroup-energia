@@ -166,6 +166,8 @@ function quoteInputFromForm(formData: FormData) {
     f1Month2: parsePlainNumber(asString(formData, "f1Month2")),
     f2Month2: parsePlainNumber(asString(formData, "f2Month2")),
     f3Month2: parsePlainNumber(asString(formData, "f3Month2")),
+    gasPcs: optionalPrice("gasPcs"),
+    lightHourlyMeter: asString(formData, "lightHourlyMeter") !== "false",
     gasAnnualConsumption: parsePlainNumber(asString(formData, "gasAnnualConsumption"))
   });
 }

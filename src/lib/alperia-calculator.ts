@@ -1,0 +1,59 @@
+import { lightLossesForOffer, type OfferCatalogItem } from "./offers";
+
+function price(value: number) {
+  return value.toLocaleString("it-IT", { maximumFractionDigits: 6 });
+}
+
+function contractDate(date: string) {
+  return date.split("-").reverse().join("/");
+}
+
+export function alperiaQuoteTerms(offer: OfferCatalogItem, quoteDate: string, annualConsumption: number) {
+  const terms = offer.alperia!;
+  const issues: string[] = [];
+  if (quoteDate && (quoteDate < terms.validFrom || quoteDate > terms.validThrough)) {
+    issues.push(`Condizioni sottoscrivibili dal ${contractDate(terms.validFrom)} al ${contractDate(terms.validThrough)}.`);
+  }
+  if (terms.annualLimitExclusive !== undefined && annualConsumption >= terms.annualLimitExclusive) {
+    const unit = offer.commodity === "luce" ? "kWh" : "Smc";
+    issues.push(`L’offerta richiede un consumo annuo inferiore a ${price(terms.annualLimitExclusive)} ${unit}.`);
+  }
+
+  const notices = [`Sottoscrizione fino al ${contractDate(terms.validThrough)}.`];
+  if (terms.fixedMonths) {
+    const index = offer.fixedPrices ? "PUN per fasce" : "PUN mensile";
+    notices.push(`Prezzo fisso per ${terms.fixedMonths} mesi, poi ${index} con perdite + ${price(terms.renewalSpread ?? 0)} €/kWh.`);
+  }
+  if (terms.earlyExitNotice) notices.push(terms.earlyExitNotice);
+  return { issues, notices };
+}
+
+export function alperiaGasPrice(offer: OfferCatalogItem, psv: number, pcs: number) {
+  const { gasQac = 0, gasCarbon = 0 } = offer.alperia!;
+  return (psv + offer.spread + gasQac) * (pcs / 0.03852) + gasCarbon;
+}
+
+export function alperiaPriceLabel(offer: OfferCatalogItem, lossFactor = 1.1, mode?: "fasce" | "totale", spread = offer.spread) {
+  const terms = offer.alperia!;
+  if (offer.commodity === "gas") {
+    const components = [`PSV + ${price(offer.spread)}`];
+    if (terms.gasQac) components.push(`${price(terms.gasQac)} QAC`);
+    if (terms.gasCarbon) components.push(`${price(terms.gasCarbon)} CO₂`);
+    return `${components.join(" + ")} €/Smc`;
+  }
+
+  const losses = lightLossesForOffer(offer);
+  if (offer.pricingType === "fixed") {
+    const fixed = (value: number) => price(value * (losses.fixedPrice ? lossFactor : 1));
+    const mono = fixed(offer.fixedPrice ?? 0);
+    if (!offer.fixedPrices || mode === "totale") return `${mono} €/kWh monorario`;
+    const bands = Object.entries(offer.fixedPrices).map(([band, value]) => `${band.toUpperCase()} ${fixed(value)}`);
+    if (!mode) bands.push(`mono ${mono}`);
+    return `${bands.join(" · ")} €/kWh`;
+  }
+
+  const indexed = (value: number) => price(value * (losses.spread ? lossFactor : 1));
+  if (mode || !terms.indexedFallbackSpreads) return `PUN + ${indexed(spread)} €/kWh`;
+  const { bands, mono } = terms.indexedFallbackSpreads;
+  return `PUN + ${indexed(spread)} quartorario · ${indexed(bands)} fasce · ${indexed(mono)} mono (€/kWh)`;
+}

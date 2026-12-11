@@ -40,7 +40,7 @@ assert.equal(quoteSavingForPeriod(0, 2), 0);
 const twoMonthBill = fixed.cases.find(scenario => scenario.name === 'luce-res-2-mesi');
 const twoMonthResult = calculateEnergyQuote(defaultEnergyQuoteInput(twoMonthBill.input), []);
 assert.equal(Number(quoteSavingForPeriod(twoMonthResult.selectedOffer.annualSaving, twoMonthResult.source.periodCount).toFixed(2)), 117.71);
-const catalog = defaultQuoteOffers().filter((offer) => !offer.met);
+const catalog = defaultQuoteOffers().filter((offer) => !offer.met && !offer.alperia);
 for (const scenario of variable.cases) {
   const result = calculateEnergyQuote(defaultEnergyQuoteInput(scenario.input), variable.variables, catalog);
   const expected = structuredClone(scenario.expected);

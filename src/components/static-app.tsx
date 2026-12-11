@@ -3454,7 +3454,9 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   const offerChoices = calculation.offers.filter((offer) => offer.customerType === quoteInput.customerType);
   const comparisonOffers = [...offerChoices].sort((a, b) => Number(a.available === false) - Number(b.available === false) || b.annualSaving - a.annualSaving);
   const selectedOffer = calculation.selectedOffer;
-  const selectedMetTerms = store.managedOffers.find(offer => offer.code === selectedOffer?.code)?.met;
+  const selectedCatalogOffer = store.managedOffers.find(offer => offer.code === selectedOffer?.code);
+  const selectedMetTerms = selectedCatalogOffer?.met;
+  const alperiaIndexedPower = Boolean(selectedCatalogOffer?.alperia?.indexedFallbackSpreads);
   const dynamicMonthOptions = previousQuoteMonthOptions(quoteInput.quoteDate);
   const hasRequiredQuoteData =
     calculation.source.currentAveragePrice > 0 &&
@@ -3870,8 +3872,9 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
                     />
                   </label>
                 )}
-                {quoteInput.commodity === "gas" && selectedOffer?.offerName.startsWith("MET ") && <label>PCS gas (GJ/Smc)<input inputMode="decimal" value={quoteNumberValue("gasPcs")} onChange={event => updateQuoteNumber("gasPcs", event.target.value)} /></label>}
+                {quoteInput.commodity === "gas" && (selectedMetTerms || selectedCatalogOffer?.alperia) && <label>PCS gas (GJ/Smc)<input inputMode="decimal" value={quoteNumberValue("gasPcs")} onChange={event => updateQuoteNumber("gasPcs", event.target.value)} /></label>}
                 {selectedOffer?.offerName.includes("CER MAKE") && <label>Adesione a CER convenzionata<select value={quoteInput.cerMember ? "yes" : "no"} onChange={event => updateQuote("cerMember", event.target.value === "yes")}><option value="no">Da confermare</option><option value="yes">Adesione confermata</option></select></label>}
+                {alperiaIndexedPower && <label>Misura per l’indicizzazione Alperia<select value={quoteInput.lightHourlyMeter ? "quarter" : "monthly"} onChange={event => updateQuote("lightHourlyMeter", event.target.value === "quarter")}><option value="quarter">Quartoraria</option><option value="monthly">Solo per fasce o monoraria</option></select></label>}
                 {quoteInput.commodity === "luce" && selectedOffer?.offerName.startsWith("MET ") && (quoteInput.customerType === "RES" || Boolean(selectedMetTerms?.nonHourlySurcharge)) && <label>Rilevazione almeno oraria<select value={quoteInput.lightHourlyMeter === false ? "no" : "yes"} onChange={event => updateQuote("lightHourlyMeter", event.target.value === "yes")}><option value="yes">Contatore con rilevazione oraria</option><option value="no">Contatore senza rilevazione oraria</option></select></label>}
               </div>
 
