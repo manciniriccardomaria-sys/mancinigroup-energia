@@ -8,24 +8,23 @@ function contractDate(date: string) {
   return date.split("-").reverse().join("/");
 }
 
-export function alperiaQuoteTerms(offer: OfferCatalogItem, quoteDate: string, annualConsumption: number) {
+export function alperiaQuoteNotices(offer: OfferCatalogItem, quoteDate: string, annualConsumption: number) {
   const terms = offer.alperia!;
-  const issues: string[] = [];
-  if (quoteDate && (quoteDate < terms.validFrom || quoteDate > terms.validThrough)) {
-    issues.push(`Condizioni sottoscrivibili dal ${contractDate(terms.validFrom)} al ${contractDate(terms.validThrough)}.`);
-  }
+  const outsideValidity = quoteDate && (quoteDate < terms.validFrom || quoteDate > terms.validThrough);
+  const notices = [outsideValidity
+    ? `Data del preventivo fuori dal periodo di sottoscrizione (dal ${contractDate(terms.validFrom)} al ${contractDate(terms.validThrough)}).`
+    : `Sottoscrizione fino al ${contractDate(terms.validThrough)}.`];
   if (terms.annualLimitExclusive !== undefined && annualConsumption >= terms.annualLimitExclusive) {
     const unit = offer.commodity === "luce" ? "kWh" : "Smc";
-    issues.push(`L’offerta richiede un consumo annuo inferiore a ${price(terms.annualLimitExclusive)} ${unit}.`);
+    notices.push(`Consumo annuo fuori soglia. L’offerta è sottoscrivibile sotto ${price(terms.annualLimitExclusive)} ${unit} annui.`);
   }
 
-  const notices = [`Sottoscrizione fino al ${contractDate(terms.validThrough)}.`];
   if (terms.fixedMonths) {
     const index = offer.fixedPrices ? "PUN per fasce" : "PUN mensile";
     notices.push(`Prezzo fisso per ${terms.fixedMonths} mesi, poi ${index} con perdite + ${price(terms.renewalSpread ?? 0)} €/kWh.`);
   }
   if (terms.earlyExitNotice) notices.push(terms.earlyExitNotice);
-  return { issues, notices };
+  return notices;
 }
 
 export function alperiaGasPrice(offer: OfferCatalogItem, psv: number, pcs: number) {
