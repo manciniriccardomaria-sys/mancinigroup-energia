@@ -10,7 +10,7 @@ import { QuoteInstructions } from "./quote-instructions";
 import { MarketPricesPanel } from "./market-prices-panel";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
-import { estimateAlperiaQuoteCommission } from "@/lib/agency-commissions";
+import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
 import { completePendingQuote } from "@/lib/pending-quotes";
 import {
   ArrowUpRight,
@@ -3391,7 +3391,7 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
       initialInput={{ ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
         phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
   </>;
-  const archiveAgencyEstimate = selected && user.role === "admin" ? estimateAlperiaQuoteCommission(
+  const archiveAgencyEstimate = selected && user.role === "admin" ? estimateAgencyQuoteCommission(
     store.managedOffers.find(offer => offer.code === selected.selectedOfferCode) ?? {
       code: selected.selectedOfferCode, commodity: selected.commodity,
       customerType: selected.customerType, offerEasy: selected.selectedOfferName,
@@ -3497,7 +3497,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     (quoteInput.commodity === "luce" || quoteInput.gasAnnualConsumption > 0);
   const quoteReady = Boolean(selectedOffer) && calculation.ready && (isFixedExcel || hasRequiredQuoteData);
   const agencyEstimate = user.role === "admin" && quoteReady && selectedCatalogOffer
-    ? estimateAlperiaQuoteCommission(selectedCatalogOffer, calculation.source.annualConsumption, store.agencyCommissionTariffs)
+    ? estimateAgencyQuoteCommission(selectedCatalogOffer, calculation.source.annualConsumption, store.agencyCommissionTariffs)
     : undefined;
   const selectedAnnualSaving = quoteReady && selectedOffer ? selectedOffer.annualSaving : undefined;
   const periodComparison = quotePeriodComparison(calculation, quoteInput);
@@ -3716,7 +3716,8 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
 
         </div>
 
-        <div className="quote-mode-selector print-hidden" role="group" aria-label="Modello di calcolo">
+        <div className="quote-mode-selector print-hidden" role="group" aria-label="Tipo di prezzo dell’offerta">
+          <strong className="quote-mode-label">Tipo di prezzo dell’offerta</strong>
           <button className={`secondary-button ${!isFixedExcel && !isFixedCatalog ? "active" : ""}`} type="button" aria-pressed={!isFixedExcel && !isFixedCatalog} onClick={() => selectCalculationModel("catalog")}>{quoteInput.calculationModel === undefined && initialInput ? "Catalogo attuale" : "Variabile"}</button>
           <button className={`secondary-button ${isFixedCatalog ? "active" : ""}`} type="button" aria-pressed={isFixedCatalog} onClick={() => selectCalculationModel("catalog_fixed")}>Fisso</button>
           {initialInput?.calculationModel === "fixed_excel" && <button className={`secondary-button ${isFixedExcel ? "active" : ""}`} type="button" aria-pressed={isFixedExcel} onClick={() => selectCalculationModel("fixed_excel")}>Fisso Excel storico</button>}

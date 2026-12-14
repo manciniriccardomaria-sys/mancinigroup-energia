@@ -1,8 +1,10 @@
 import { slugify } from "./normalize";
+import type { OfferCatalogItem } from "./offers";
 import type { Commodity } from "./types";
 
 type Supply = Exclude<Commodity, "non_definito">;
 export type AgencySupplier = "Alperia" | "MET" | "AGF Energy";
+export type AgencyPricingType = NonNullable<OfferCatalogItem["pricingType"]>;
 
 type OfferBase = {
   id: string;
@@ -131,6 +133,36 @@ export function resolveAlperiaAgencyOffer(tariff: AgencyQuoteTariff, catalog: Ag
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+// Le CTE usano "Business Gas Fix", il prospetto usa "Business Fix Gas".
+function metBusinessName(name: string) {
+  return slugify(name).replace(/^met-/, "")
+    .replace(/^business-(gas|power)-(fix|flex)\b/, "business-$2-$1")
+    .replace(/-mesi$/, "");
+}
+
+export function resolveMetAgencyOffer(tariff: AgencyQuoteTariff, catalog: AgencyOffer[]) {
+  const candidates = catalog.filter(offer => offer.supplier === "MET" && offer.commodity === tariff.commodity &&
+    (offer.segment === "Residenziale") === (tariff.customerType === "RES"));
+  const businessName = metBusinessName(tariff.offerEasy);
+  const matches = /^business-(fix|flex)-/.test(businessName)
+    ? candidates.filter(offer => metBusinessName(offer.name) === businessName)
+    : candidates.filter(offer => {
+        const base = slugify(offer.name.split("/")[0].replace(/\s*\(.*\)$/, ""));
+        return `-${slugify(tariff.offerEasy)}-`.includes(`-${base}-`);
+      });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function agencyPricingTypes(offer: AgencyOffer, alperiaTypes: ReadonlyMap<string, ReadonlySet<AgencyPricingType>>): readonly AgencyPricingType[] {
+  if (offer.kind === "alperia") return [...(alperiaTypes.get(offer.id) ?? [])];
+  if (offer.kind === "agf") return ["variable"];
+  const words = slugify(offer.name).split("-");
+  if (words.includes("fix") && words.includes("flex")) return ["fixed", "variable"];
+  if (words.some(word => ["flex", "dynamic", "flash", "index"].includes(word))) return ["variable"];
+  if (words.some(word => ["fix", "cer", "year", "long", "2you", "4you", "one"].includes(word))) return ["fixed"];
+  return [];
+}
+
 export function defaultAgencyScenario(commodity: Supply): AgencyScenario {
   return {
     points: 1, annualVolume: commodity === "luce" ? 12000 : 8000, activeMonths: 24,
@@ -139,14 +171,17 @@ export function defaultAgencyScenario(commodity: Supply): AgencyScenario {
   };
 }
 
-export function estimateAlperiaQuoteCommission(
+export function estimateAgencyQuoteCommission(
   tariff: AgencyQuoteTariff,
   annualVolume: number,
   catalog: AgencyOffer[],
 ) {
-  const offer = resolveAlperiaAgencyOffer(tariff, catalog);
+  const isMetBusinessFix = (tariff.supplier === "MET" || tariff.code.startsWith("026846")) &&
+    /^business-fix-(gas|power)(-24)?$/.test(metBusinessName(tariff.offerEasy));
+  const offer = isMetBusinessFix ? resolveMetAgencyOffer(tariff, catalog) : resolveAlperiaAgencyOffer(tariff, catalog);
   if (!offer) return undefined;
-  return estimateAgencyCommission(offer, { ...defaultAgencyScenario(offer.commodity), annualVolume });
+  const scenario = defaultAgencyScenario(offer.commodity);
+  return estimateAgencyCommission(offer, { ...scenario, annualVolume, sepa: !isMetBusinessFix && scenario.sepa });
 }
 
 function alperiaComponents(offer: AlperiaOffer, input: AgencyScenario, add: (name: string, a: number, b?: number) => void) {

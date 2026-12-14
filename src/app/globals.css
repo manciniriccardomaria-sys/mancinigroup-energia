@@ -3255,6 +3255,7 @@ td small {
 .operations-table .offer-code { display: block; margin-top: 4px; }
 
 .quote-mode-selector { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.quote-mode-label { flex-basis: 100%; }
 .quote-mode-selector .active { background: #234fa3; border-color: #234fa3; color: #fff; }
 
 .quote-header-with-help {

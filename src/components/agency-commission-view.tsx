@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDownWideNarrow, Download, FilePlus2, ListChecks } from "lucide-react";
 import {
-  agencyMovementLabels, defaultAgencyScenario, estimateAgencyCommission, isAlperiaTariff, resolveAlperiaAgencyOffer,
+  agencyMovementLabels, agencyPricingTypes, defaultAgencyScenario, estimateAgencyCommission, isAlperiaTariff,
+  resolveAlperiaAgencyOffer, resolveMetAgencyOffer,
   summarizeAgencyMovements, validateAgencyScenario,
   type AgencyCommissionCase, type AgencyCommissionMovement, type AgencyEstimate, type AgencyMovementKind,
-  type AgencyOffer, type AgencyScenario, type AgencySupplier,
+  type AgencyOffer, type AgencyPricingType, type AgencyScenario, type AgencySupplier,
 } from "@/lib/agency-commissions";
 import { italyDate } from "@/lib/energy-calls";
 import { formatDate, formatEuro, parseQuoteUnitPrice, slugify } from "@/lib/normalize";
@@ -59,15 +60,10 @@ function offerForQuote(quote: EnergyQuote, store: StoreData) {
     }, store.agencyCommissionTariffs);
   }
   if (tariff?.met || quote.selectedOfferCode.startsWith("026846")) {
-    const name = `-${slugify(quote.selectedOfferName)}-`;
-    const candidates = store.agencyCommissionTariffs.filter(offer => {
-      if (offer.supplier !== "MET" || offer.commodity !== quote.commodity) return false;
-      if ((offer.segment === "Residenziale") !== (quote.customerType === "RES")) return false;
-      const aliases = offer.name.split("/");
-      const base = slugify(aliases[0].replace(/\s*\(.*\)$/, ""));
-      return name.includes(`-${base}-`);
-    });
-    return candidates.length === 1 ? candidates[0] : undefined;
+    return resolveMetAgencyOffer(tariff ?? {
+      code: quote.selectedOfferCode, commodity: quote.commodity,
+      customerType: quote.customerType, offerEasy: quote.selectedOfferName,
+    }, store.agencyCommissionTariffs);
   }
   if (quote.selectedOfferCode.startsWith("AGF") || tariff?.supplier === "AGF") {
     return store.agencyCommissionTariffs.find(offer => offer.kind === "agf" && offer.commodity === quote.commodity);
@@ -197,6 +193,7 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
   const [supplier, setSupplier] = useState<AgencySupplier>("Alperia");
   const [commodity, setCommodity] = useState<"luce" | "gas">("luce");
   const [segment, setSegment] = useState("");
+  const [pricing, setPricing] = useState<AgencyPricingType | "">("");
   const [activeOnly, setActiveOnly] = useState(false);
   const [scenario, setScenario] = useState(() => defaultAgencyScenario("luce"));
   const [selectedOfferId, setSelectedOfferId] = useState("");
@@ -217,17 +214,35 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
     if (tab === "registro" && (selectedCase || showEditor)) casePanel.current?.scrollIntoView({ block: "start" });
   }, [tab, selectedOfferId, selectedCase, showEditor]);
   const date = italyDate();
-  const activeOfferIds = useMemo(() => new Set(store.managedOffers.filter(offer => offer.active &&
-      (!offer.alperia?.validFrom || offer.alperia.validFrom <= date) && (!offer.alperia?.validThrough || offer.alperia.validThrough >= date))
-    .map(offer => resolveAlperiaAgencyOffer(offer, catalog)?.id).filter(Boolean)), [store.managedOffers, catalog, date]);
+  const { activeOfferIds, alperiaTypes } = useMemo(() => {
+    const activeOfferIds = new Set<string>();
+    const alperiaTypes = new Map<string, Set<AgencyPricingType>>();
+    for (const tariff of store.managedOffers) {
+      if (tariff.met) {
+        const level = tariff.active && resolveMetAgencyOffer(tariff, catalog);
+        if (level) activeOfferIds.add(level.id);
+        continue;
+      }
+      const level = resolveAlperiaAgencyOffer(tariff, catalog);
+      if (!level) continue;
+      const types = alperiaTypes.get(level.id) ?? new Set<AgencyPricingType>();
+      types.add(tariff.pricingType ?? "variable");
+      alperiaTypes.set(level.id, types);
+      if (tariff.active && (!tariff.alperia?.validFrom || tariff.alperia.validFrom <= date) &&
+          (!tariff.alperia?.validThrough || tariff.alperia.validThrough >= date)) activeOfferIds.add(level.id);
+    }
+    return { activeOfferIds, alperiaTypes };
+  }, [store.managedOffers, catalog, date]);
 
   const offers = catalog.filter(offer => offer.commodity === commodity && offer.supplier === supplier);
   const groups = [...new Set(offers.map(offer => offer.segment))];
-  const scoped = offers.filter(offer => !segment || offer.segment === segment);
+  const scoped = offers.filter(offer =>
+    (!segment || offer.segment === segment) && (!pricing || agencyPricingTypes(offer, alperiaTypes).includes(pricing)) &&
+    (supplier !== "Alperia" || !activeOnly || activeOfferIds.has(offer.id))
+  );
   const driver = scoped.find(offer => offer.kind === "alperia" && (offer.postMonthly > 0 || offer.segment === "Personalizzata")) ?? scoped[0];
   const simError = scoped.map(offer => validateAgencyScenario(offer, scenario)).find(Boolean);
-  const ranked = simError ? [] : scoped.filter(offer => supplier !== "Alperia" || !activeOnly || activeOfferIds.has(offer.id))
-    .map(offer => ({ offer, estimate: estimateAgencyCommission(offer, scenario) }))
+  const ranked = simError ? [] : scoped.map(offer => ({ offer, estimate: estimateAgencyCommission(offer, scenario) }))
     .sort((a, b) => b.estimate.total - a.estimate.total || a.offer.name.localeCompare(b.offer.name, "it"));
   const details = ranked.find(item => item.offer.id === selectedOfferId);
 
@@ -379,6 +394,11 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
         }}><option value="luce">Luce</option><option value="gas">Gas</option></select></label>
         <label>Categoria<select value={segment} onChange={event => { setSegment(event.target.value); setSelectedOfferId(""); }}>
           <option value="">Tutte</option>{groups.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Tipo di prezzo<select value={pricing} onChange={event => {
+          setPricing(event.target.value as typeof pricing); setSelectedOfferId("");
+        }}>
+          <option value="">Tutti</option><option value="fixed">Fisso</option><option value="variable">Variabile</option>
+        </select></label>
         {supplier === "Alperia" && <label>Catalogo preventivatore<select value={activeOnly ? "attive" : "tutte"} onChange={event => setActiveOnly(event.target.value === "attive")}>
           <option value="tutte">Tutti i livelli del mandato</option><option value="attive">Solo offerte attive</option></select></label>}
       </div>
@@ -501,7 +521,7 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
 function AgencyGroup({ group, ranked, activeOfferIds, selectedOfferId, setSelectedOfferId, newCase, canCreate }: {
   group: string;
   ranked: { offer: AgencyOffer; estimate: AgencyEstimate }[];
-  activeOfferIds: Set<string | undefined>;
+  activeOfferIds: Set<string>;
   selectedOfferId: string;
   setSelectedOfferId: (value: string) => void;
   newCase: (offer: AgencyOffer) => void;
