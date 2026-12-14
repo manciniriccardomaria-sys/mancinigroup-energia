@@ -346,7 +346,15 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
     }
     const pcv = offer.met ? metMonthlyPcv(offer, annualConsumption) : offer.pcv;
     const bandPrices = offer.fixedPrices && (!alperia || usesBands) ? offer.fixedPrices : undefined;
-    const quotaConsumi = met ? met.quotaConsumi : (fixed
+    const monthlyFixedKwh = alperia?.monthlyFixedKwh;
+    const mixedEnergyCost = monthlyFixedKwh ? monthMarketValues.reduce((sum, { consumption, punMono }) => {
+      const fixedKwh = Math.min(consumption.total, monthlyFixedKwh);
+      const fixedPrice = (offer.fixedPrice ?? 0) * (losses.fixedPrice ? lossFactor : 1);
+      const indexPrice = punMono * (losses.punMono ? lossFactor : 1) + spread * (losses.spread ? lossFactor : 1);
+      return sum + fixedKwh * fixedPrice + (consumption.total - fixedKwh) * indexPrice;
+    }, 0) : undefined;
+    const quotaConsumi = met ? met.quotaConsumi : mixedEnergyCost !== undefined
+      ? mixedEnergyCost + offerMarket.marketCost - offerMarket.punPeriodCost + totalConsumption * commercialPerKwh : (fixed
       ? (bandPrices ? monthConsumptions.reduce((sum, item) => sum +
           item.consumption.f1 * bandPrices.f1 + item.consumption.f2 * bandPrices.f2 + item.consumption.f3 * bandPrices.f3, 0)
           : totalConsumption * (offer.fixedPrice ?? 0)) * (losses.fixedPrice ? lossFactor : 1) + offerMarket.marketCost - offerMarket.punPeriodCost

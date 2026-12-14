@@ -32,7 +32,9 @@ type Editor = {
 type NumericField = {
   [K in keyof AgencyScenario]-?: AgencyScenario[K] extends number | undefined ? K : never
 }[keyof AgencyScenario];
-type LinkedTariff = { code: string; name: string; pricingType: AgencyPricingType; active: boolean };
+type LinkedTariff = {
+  code: string; name: string; pricingType: AgencyPricingType; mixed: boolean; active: boolean; validThrough?: string;
+};
 
 const suppliers: AgencySupplier[] = ["Alperia", "MET", "AGF Energy"];
 const commodities = { luce: "Luce", gas: "Gas" };
@@ -230,7 +232,10 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
       const active = tariff.active && (!tariff.alperia?.validFrom || tariff.alperia.validFrom <= date) &&
         (!tariff.alperia?.validThrough || tariff.alperia.validThrough >= date);
       const linked = alperiaTariffs.get(level.id) ?? [];
-      linked.push({ code: tariff.code, name: tariff.offerEasy, pricingType: tariff.pricingType ?? "variable", active });
+      linked.push({
+        code: tariff.code, name: tariff.offerEasy, pricingType: tariff.pricingType ?? "variable",
+        mixed: Boolean(tariff.alperia?.monthlyFixedKwh), active, validThrough: tariff.alperia?.validThrough,
+      });
       alperiaTariffs.set(level.id, linked);
       if (active) activeOfferIds.add(level.id);
     }
@@ -549,7 +554,8 @@ function AgencyGroup({ group, ranked, activeOfferIds, alperiaTariffs, selectedOf
     {ranked.map(({ offer, estimate }) => <tr key={offer.id} className={activeOfferIds.has(offer.id) ? "agency-active-offer" : undefined}>
       <td><strong>{offer.name}</strong>{offer.kind === "alperia"
         ? (alperiaTariffs.get(offer.id)?.map(tariff => <small key={tariff.code}>
-            {tariff.name} · {pricingLabels[tariff.pricingType]}{tariff.active ? "" : " · Non attiva"}
+            {tariff.name} · {tariff.mixed ? "Misto" : pricingLabels[tariff.pricingType]}
+            {tariff.active ? "" : ` · Non attiva${tariff.validThrough ? ` (CTE fino al ${formatDate(tariff.validThrough)})` : ""}`}
           </small>) ?? <small className="muted-text">Solo livello provvigionale</small>)
         : activeOfferIds.has(offer.id) && <small>Nel preventivatore</small>}</td>
       <td>{formatEuro(estimate.firstYear)}</td><td>{formatEuro(estimate.secondYear)}</td>

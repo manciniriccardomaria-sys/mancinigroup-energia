@@ -1,4 +1,4 @@
-// Preview by default. --apply replaces only Alperia offers, with a backup.
+// Preview by default. Use --add-missing to preserve existing Alperia entries and flags.
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -27,12 +27,16 @@ async function main() {
   const desired = new Map(catalog.map(offer => [offer.id, offer]));
   if (!catalog.length || catalog.length !== desired.size) throw new Error('Catalogo Alperia vuoto o con codici duplicati.');
   const old = [...before].filter(isAlperiaEntry);
-  const removed = old.filter(([id]) => !desired.has(id));
-  const writes = catalog.filter(offer => !isDeepStrictEqual(before.get(offer.id), offer));
+  const addMissing = process.argv.includes('--add-missing');
+  const removed = addMissing ? [] : old.filter(([id]) => !desired.has(id));
+  const writes = addMissing ? catalog.filter(offer => !before.has(offer.id)).map(offer => ({ ...offer, active: false }))
+    : catalog.filter(offer => !isDeepStrictEqual(before.get(offer.id), offer));
+  const expected = addMissing ? new Map([...old, ...writes.map(offer => [offer.id, offer])]) : desired;
   const apply = process.argv.includes('--apply');
   console.log(JSON.stringify({
     project: account.projectId,
     mode: apply ? 'apply' : 'dry-run',
+    policy: addMissing ? 'add-missing-as-inactive' : 'replace',
     offers: catalog.map(({ code, offerEasy }) => ({ code, offerEasy })),
     writes: writes.length,
     removed: removed.map(([id]) => id),
@@ -55,14 +59,14 @@ async function main() {
   });
 
   const after = readOffers(await collection.get());
-  if (!isDeepStrictEqual(new Map([...after].filter(isAlperiaEntry)), desired)) {
+  if (!isDeepStrictEqual(new Map([...after].filter(isAlperiaEntry)), expected)) {
     throw new Error('Il catalogo Alperia riletto non corrisponde al listino.');
   }
   const otherSuppliers = entries => new Map([...entries].filter(entry => !isAlperiaEntry(entry)));
   if (!isDeepStrictEqual(otherSuppliers(before), otherSuppliers(after))) {
     throw new Error('Altre offerte risultano cambiate durante il caricamento.');
   }
-  console.log(`Verificate ${desired.size} offerte Alperia e rimosse ${removed.length} tariffe precedenti.`);
+  console.log(`Verificate ${expected.size} offerte Alperia e rimosse ${removed.length} tariffe precedenti.`);
 }
 
 main().catch(error => { console.error(error.message); process.exitCode = 1; });

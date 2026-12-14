@@ -21,7 +21,14 @@ export function alperiaQuoteNotices(offer: OfferCatalogItem, quoteDate: string, 
 
   if (terms.fixedMonths) {
     const index = offer.fixedPrices ? "PUN per fasce" : "PUN mensile";
-    notices.push(`Prezzo fisso per ${terms.fixedMonths} mesi, poi ${index} con perdite + ${price(terms.renewalSpread ?? 0)} €/kWh.`);
+    const fixedPortion = terms.monthlyFixedKwh ? ` fino a ${price(terms.monthlyFixedKwh)} kWh/mese` : "";
+    notices.push(`Prezzo fisso${fixedPortion} per ${terms.fixedMonths} mesi, poi ${index} con perdite + ${price(terms.renewalSpread ?? 0)} €/kWh.`);
+  }
+  if (terms.indexedRenewal) {
+    const { afterMonths, spread, fallbackSpread } = terms.indexedRenewal;
+    notices.push(offer.commodity === "gas"
+      ? `Dal mese ${afterMonths + 1} lo spread PSV passa a ${price(spread)} €/Smc. La stima riguarda i primi 12 mesi.`
+      : `Dal mese ${afterMonths + 1} lo spread PUN passa a ${price(spread)} €/kWh quartorario o ${price(fallbackSpread ?? spread)} €/kWh sugli altri misuratori. La stima riguarda i primi 12 mesi.`);
   }
   if (terms.earlyExitNotice) notices.push(terms.earlyExitNotice);
   return notices;
@@ -42,6 +49,11 @@ export function alperiaPriceLabel(offer: OfferCatalogItem, lossFactor = 1.1, mod
   }
 
   const losses = lightLossesForOffer(offer);
+  if (terms.monthlyFixedKwh) {
+    const fixedPrice = (offer.fixedPrice ?? 0) * (losses.fixedPrice ? lossFactor : 1);
+    const indexSpread = spread * (losses.spread ? lossFactor : 1);
+    return `Misto: ${price(fixedPrice)} €/kWh fino a ${price(terms.monthlyFixedKwh)} kWh/mese, PUN + ${price(indexSpread)} €/kWh oltre`;
+  }
   if (offer.pricingType === "fixed") {
     const fixed = (value: number) => price(value * (losses.fixedPrice ? lossFactor : 1));
     const mono = fixed(offer.fixedPrice ?? 0);

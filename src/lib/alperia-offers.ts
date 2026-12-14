@@ -7,6 +7,8 @@ export type AlperiaTerms = {
   annualLimitExclusive?: number;
   fixedMonths?: number;
   renewalSpread?: number;
+  indexedRenewal?: { afterMonths: number; spread: number; fallbackSpread?: number };
+  monthlyFixedKwh?: number;
   earlyExitNotice?: string;
   indexedFallbackSpreads?: { bands: number; mono: number };
   commercialPerKwh?: number;
@@ -15,7 +17,7 @@ export type AlperiaTerms = {
 };
 
 type Tariff = Pick<OfferCatalogItem, "spread" | "fixedPrice" | "fixedPrices" | "fixedAgencyCommission"> &
-  Pick<Partial<OfferCatalogItem>, "pricingType">;
+  Pick<Partial<OfferCatalogItem>, "pricingType" | "active">;
 
 function alperiaOffer(
   code: string,
@@ -24,7 +26,8 @@ function alperiaOffer(
   customerType: OfferCatalogItem["customerType"],
   yearlyPcv: number,
   tariff: Tariff,
-  terms: Omit<AlperiaTerms, "sourceFile" | "validFrom" | "validThrough">
+  terms: Partial<Pick<AlperiaTerms, "sourceFile" | "validFrom" | "validThrough">> &
+    Omit<AlperiaTerms, "sourceFile" | "validFrom" | "validThrough">
 ) {
   const fixed = tariff.pricingType === "fixed";
   const validFrom = fixed ? "2026-12-11" : commodity === "luce" && customerType === "RES"
@@ -40,7 +43,7 @@ function alperiaOffer(
     ...tariff,
     ...(commodity === "luce" && {
       lightLosses: {
-        punMono: true, punBands: true, spread: true, fixedPrice: true, dispatching: true, capacity: true
+        punMono: true, punBands: true, spread: !terms.monthlyFixedKwh, fixedPrice: true, dispatching: true, capacity: true
       }
     }),
     alperia: {
@@ -64,6 +67,10 @@ const businessFixedPrices = {
   spread: 0
 } as const;
 const businessGasTerms = { annualLimitExclusive: 200_000, gasQac: 0.08, gasCarbon: 0.019 };
+const inactive = { active: false } as const;
+const inactiveFixed = { ...inactive, pricingType: "fixed", spread: 0 } as const;
+const historicNovember = { validFrom: "2026-11-11", validThrough: "2026-11-24" };
+const historicDecember = { validFrom: "2026-11-25", validThrough: "2026-12-10" };
 
 // Prezzi luce netti delle perdite. Gli spread di rinnovo sono quelli finali esposti nelle CTE.
 export const alperiaOfferCatalog: OfferCatalogItem[] = [
@@ -90,5 +97,41 @@ export const alperiaOfferCatalog: OfferCatalogItem[] = [
   alperiaOffer("045427GNVML01XX2895030X260401XVE", "Gas Index Carezza", "gas", "BUS", 149,
     { spread: 0.04 }, businessGasTerms),
   alperiaOffer("045427GNVML01XX2935025X260401XVE", "Gas Index Braies", "gas", "BUS", 149,
-    { spread: 0.08 }, businessGasTerms)
+    { spread: 0.08 }, businessGasTerms),
+
+  alperiaOffer("045427GNVML02XX2755007X261111XVE", "Gas Home Clear", "gas", "RES", 180,
+    { ...inactive, spread: 0.05 }, {}),
+  alperiaOffer("045427GNVML01XX2795010X260401XVE", "Gas Home Pro", "gas", "RES", 120,
+    { ...inactive, spread: 0.16 }, { validFrom: "2026-04-01" }),
+  alperiaOffer("045427GNVML01XX2925034X260401XVE", "Gas Index Neves", "gas", "BUS", 189,
+    { ...inactive, spread: 0.04 }, { ...businessGasTerms, indexedRenewal: { afterMonths: 12, spread: 0.08 } }),
+  alperiaOffer("045427ENVOL02XX3265011X260711XVE", "Home Pro", "luce", "RES", 121,
+    { ...inactive, spread: 0.024 }, { indexedFallbackSpreads: { bands: 0.027, mono: 0.029 } }),
+  alperiaOffer("045427ENVOL01XX3225061X260401XVE", "Power Index Braies", "luce", "BUS", 149,
+    { ...inactive, spread: 0.0156 }, { annualLimitExclusive: 4_000_000, commercialPerKwh: 0.006,
+      indexedFallbackSpreads: { bands: 0.0186, mono: 0.0206 } }),
+  alperiaOffer("045427ENVOL01XX3215060X260401XVE", "Power Index Neves", "luce", "BUS", 199,
+    { ...inactive, spread: 0.0072 }, { annualLimitExclusive: 4_000_000, commercialPerKwh: 0.006,
+      indexedFallbackSpreads: { bands: 0.0102, mono: 0.0122 },
+      indexedRenewal: { afterMonths: 12, spread: 0.01716, fallbackSpread: 0.02046 } }),
+  alperiaOffer("045427ENVML04XX5015672X261211XVE", "Power Eco Neves", "luce", "BUS", 199,
+    { ...inactive, fixedPrice: 0.162, spread: 0.0165 },
+    { validFrom: "2026-12-11", validThrough: "2026-12-22", fixedMonths: 24, monthlyFixedKwh: 1000,
+      renewalSpread: 0.0396, annualLimitExclusive: 1_000_000, commercialPerKwh: 0.006 }),
+  alperiaOffer("045427ENFML04XX5075679X261211XVE", "Home Plus Fix", "luce", "RES", 180,
+    { ...inactiveFixed, fixedPrice: 0.175 }, { fixedMonths: 36, renewalSpread: 0.0297 }),
+  alperiaOffer("045427ENFML01XX6005833X261211XVE", "Smile Clear", "luce", "RES", 144,
+    { ...inactiveFixed, fixedPrice: 0.149 }, { fixedMonths: 36, renewalSpread: 0.011,
+      earlyExitNotice: "Possibile onere di recesso fino a 8 € per mese residuo del periodo fisso." }),
+
+  alperiaOffer("045427ENFML04XX4975666X261111XVE", "Smile Safety", "luce", "RES", 109,
+    { ...inactiveFixed, fixedPrice: 0.154 }, { ...historicNovember, sourceFile: "ALPERIA_SMILE_SAFETY_CTE.pdf",
+      fixedMonths: 36, renewalSpread: 0.022 }),
+  alperiaOffer("045427ENFML04XX4975666X261125XVE", "Smile Safety", "luce", "RES", 109,
+    { ...inactiveFixed, fixedPrice: 0.154 }, { ...historicDecember, fixedMonths: 36, renewalSpread: 0.022 }),
+  alperiaOffer("045427ENFML06XX4775571X261111XVE", "Smile Standard", "luce", "RES", 121,
+    { ...inactiveFixed, fixedPrice: 0.175 }, { ...historicNovember, sourceFile: "ALPERIA_SMILE_STANDARD_CTE.pdf",
+      fixedMonths: 24, renewalSpread: 0.0253 }),
+  alperiaOffer("045427ENFML06XX4775571X261125XVE", "Smile Standard", "luce", "RES", 121,
+    { ...inactiveFixed, fixedPrice: 0.175 }, { ...historicDecember, fixedMonths: 24, renewalSpread: 0.0253 })
 ];
