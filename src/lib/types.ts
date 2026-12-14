@@ -1,5 +1,6 @@
 import type { ManagedOffer } from "./offers";
 import type { EnergyQuoteCalculation } from "./quote-calculator";
+import type { AgencyCommissionCase, AgencyCommissionMovement, AgencyOffer } from "./agency-commissions";
 export type SourceKind = "collaboratore" | "frontline" | "sede";
 
 export type UserRole = "admin" | "frontline" | "agent" | "operativo";
@@ -385,6 +386,10 @@ export type StoreData = {
   commissionEntries: CommissionEntry[];
   commissionPayments: CommissionPayment[];
   commissionForecasts: CommissionForecast[];
+  agencyCommissionCases: AgencyCommissionCase[];
+  agencyCommissionMovements: AgencyCommissionMovement[];
+  agencyCommissionTariffs: AgencyOffer[];
+  agencyCommissionLedgerAvailable?: boolean;
   commissionRules: CommissionRule[];
   productionMetrics: ProductionMetric[];
   uploadedFiles: UploadedFileRecord[];

@@ -15,6 +15,7 @@ import type { AccessProfile, StoreData } from "./types";
 
 const STORE_ROOT = "appData";
 const BATCH_LIMIT = 450;
+const agencyCollectionKeys = ["agencyCommissionCases", "agencyCommissionMovements", "agencyCommissionTariffs"] as const;
 
 const collectionKeys = [
   "sources",
@@ -22,6 +23,7 @@ const collectionKeys = [
   "commissionEntries",
   "commissionPayments",
   "commissionForecasts",
+  ...agencyCollectionKeys,
   "commissionRules",
   "productionMetrics",
   "uploadedFiles",
@@ -49,6 +51,9 @@ function emptyStore(): StoreData {
     commissionEntries: [],
     commissionPayments: [],
     commissionForecasts: [],
+    agencyCommissionCases: [],
+    agencyCommissionMovements: [],
+    agencyCommissionTariffs: [],
     commissionRules: [],
     productionMetrics: [],
     uploadedFiles: [],
@@ -105,7 +110,7 @@ async function readScopedCollection(
 
 export async function readFirestoreStoreForProfile(db: Firestore, profile: AccessProfile) {
   if (profile.role !== "agent" && profile.role !== "frontline") {
-    return readFirestoreStore(db, profile.email);
+    return readFirestoreStore(db, profile.email, profile.role === "admin");
   }
 
   const sourceId = profile.sourceId!;
@@ -246,17 +251,25 @@ async function commitOperations(db: Firestore, operations: BatchOperation[]) {
   await flush();
 }
 
-export async function readFirestoreStore(db: Firestore, adminEmail?: string) {
+export async function readFirestoreStore(db: Firestore, adminEmail?: string, readAgencyLedger = false) {
   const partial: Partial<StoreData> = {};
-  const snapshots = await Promise.all(
-    collectionKeys.map(async (key) => ({
-      key,
-      snapshot: await getDocs(collection(db, STORE_ROOT, key, "items"))
-    }))
-  );
+  const isAgencyCollection = (key: StoreCollectionKey) => agencyCollectionKeys.some(agencyKey => agencyKey === key);
+  const keys = collectionKeys.filter(key => readAgencyLedger || !isAgencyCollection(key));
+  const snapshots = await Promise.all(keys.map(async (key) => {
+    try {
+      return { key, snapshot: await getDocs(collection(db, STORE_ROOT, key, "items")) };
+    } catch (error) {
+      if (isAgencyCollection(key) && (error as { code?: string } | null)?.code === "permission-denied") {
+        partial.agencyCommissionLedgerAvailable = false;
+        return { key };
+      }
+      throw error;
+    }
+  }));
 
   let totalRecords = 0;
   for (const { key, snapshot } of snapshots) {
+    if (!snapshot) continue;
     const rows = snapshot.docs.map((item) => item.data()) as never;
     partial[key] = rows;
     totalRecords += snapshot.size;

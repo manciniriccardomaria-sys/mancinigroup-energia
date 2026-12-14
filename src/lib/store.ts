@@ -661,6 +661,9 @@ async function defaultStore(): Promise<StoreData> {
     commissionEntries: seedCommissionEntries(sources, now),
     commissionPayments: seedCommissionPayments(adminUser.id, now),
     commissionForecasts: [],
+    agencyCommissionCases: [],
+    agencyCommissionMovements: [],
+    agencyCommissionTariffs: [],
     commissionRules: seedRules(adminUser.id, now),
     productionMetrics: seedProductionMetrics,
     marketVariables: seedMarketVariables(adminUser.id, now),
@@ -689,6 +692,8 @@ function needsMigration(data: Partial<StoreData>) {
     !Array.isArray(data.commissionEntries) ||
     !Array.isArray(data.commissionPayments) ||
     !Array.isArray(data.commissionForecasts) ||
+    !Array.isArray(data.agencyCommissionCases) ||
+    !Array.isArray(data.agencyCommissionMovements) ||
     !Array.isArray(data.commissionRules) ||
     !Array.isArray(data.productionMetrics) ||
     !Array.isArray(data.marketVariables) ||
@@ -722,6 +727,9 @@ function migrateStore(data: Partial<StoreData>): StoreData {
   base.commissionEntries ??= seedCommissionEntries(base.sources, now);
   base.commissionPayments ??= seedCommissionPayments(adminId, now);
   base.commissionForecasts ??= [];
+  base.agencyCommissionCases ??= [];
+  base.agencyCommissionMovements ??= [];
+  base.agencyCommissionTariffs ??= [];
   base.commissionRules ??= seedRules(adminId, now);
   base.productionMetrics ??= seedProductionMetrics;
   base.marketVariables ??= [];

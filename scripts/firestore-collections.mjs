@@ -6,6 +6,9 @@ export const storeCollectionKeys = [
   "commissionEntries",
   "commissionPayments",
   "commissionRules",
+  "agencyCommissionCases",
+  "agencyCommissionMovements",
+  "agencyCommissionTariffs",
   "productionMetrics",
   "uploadedFiles",
   "loadingRecords",
@@ -128,7 +131,9 @@ export async function readFirestoreCollections(db) {
 
 export async function writeFirestoreCollections(db, nextStore) {
   const { store: previousStore } = await readFirestoreCollections(db);
-  const operations = storeCollectionKeys.flatMap((key) => diffCollection(previousStore, nextStore, key));
+  const operations = storeCollectionKeys.flatMap((key) =>
+    key.startsWith("agencyCommission") && !Array.isArray(nextStore[key]) ? [] : diffCollection(previousStore, nextStore, key)
+  );
   await commitOperations(db, operations);
   return operations.length;
 }

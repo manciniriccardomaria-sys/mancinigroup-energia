@@ -9,6 +9,8 @@ import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inpu
 import { QuoteInstructions } from "./quote-instructions";
 import { MarketPricesPanel } from "./market-prices-panel";
 import { EnergyCallCalendar } from "./energy-call-calendar";
+import { AgencyCommissionView } from "./agency-commission-view";
+import { estimateAlperiaQuoteCommission } from "@/lib/agency-commissions";
 import { completePendingQuote } from "@/lib/pending-quotes";
 import {
   ArrowUpRight,
@@ -125,6 +127,7 @@ export type StaticView =
   | "sources"
   | "users"
   | "commissions"
+  | "agency-commissions"
   | "commission-rules"
   | "preventivatore";
 
@@ -183,6 +186,7 @@ const navItems: Array<{
   { href: "/offers/", view: "offers", label: "Offerte", icon: <Tags size={18} /> },
   { href: "/sources/", view: "sources", label: "Fonti", icon: <UserPlus size={18} />, roles: ["admin", "operativo"] },
   { href: "/commissions/", view: "commissions", label: "Provvigioni", icon: <BarChart3 size={18} />, roles: ["admin", "frontline", "agent"] },
+  { href: "/agency-commissions/", view: "agency-commissions", label: "Provvigioni agenzia", icon: <BadgeEuro size={18} />, roles: ["admin"] },
   { href: "/commission-rules/", view: "commission-rules", label: "Regole", icon: <SlidersHorizontal size={18} />, roles: ["admin"] },
   { href: "/preventivatore/", view: "preventivatore", label: "Preventivatore", icon: <Calculator size={18} /> },
   { href: "/users/", view: "users", label: "Utenti", icon: <ShieldCheck size={18} />, adminOnly: true, roles: ["admin"] }
@@ -685,17 +689,22 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [ticketCustomerId, setTicketCustomerId] = useState<string>();
+  const [agencyQuoteId, setAgencyQuoteId] = useState<string>();
   const [activeView, setActiveView] = useState<StaticView>(() => normalizeInitialView(initialView));
 
   useEffect(() => {
     setActiveView(normalizeInitialView(initialView));
-    setTicketCustomerId(new URLSearchParams(window.location.search).get("customer") ?? undefined);
+    const params = new URLSearchParams(window.location.search);
+    setTicketCustomerId(params.get("customer") ?? undefined);
+    setAgencyQuoteId(params.get("quote") ?? undefined);
   }, [initialView]);
 
   useEffect(() => {
     function handlePopState() {
       setActiveView(viewFromPath(window.location.pathname));
-      setTicketCustomerId(new URLSearchParams(window.location.search).get("customer") ?? undefined);
+      const params = new URLSearchParams(window.location.search);
+      setTicketCustomerId(params.get("customer") ?? undefined);
+      setAgencyQuoteId(params.get("quote") ?? undefined);
     }
 
     window.addEventListener("popstate", handlePopState);
@@ -952,7 +961,9 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
   function navigateToView(view: StaticView, href: string) {
     setFlash(null);
     setActiveView(view);
-    setTicketCustomerId(new URL(href, window.location.origin).searchParams.get("customer") ?? undefined);
+    const params = new URL(href, window.location.origin).searchParams;
+    setTicketCustomerId(params.get("customer") ?? undefined);
+    setAgencyQuoteId(params.get("quote") ?? undefined);
     window.history.pushState(null, "", href);
     window.scrollTo({ top: 0 });
   }
@@ -1025,6 +1036,12 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
       )}
       {view === "users" && <UsersView store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "commissions" && <CommissionsView store={store} user={sessionUser} mutateStore={mutateStore} />}
+      {view === "agency-commissions" && <AgencyCommissionView
+        key={agencyQuoteId ?? ticketCustomerId ?? "agency"}
+        store={store} user={sessionUser} mutateStore={mutateStore}
+        initialQuote={store.energyQuotes.find(quote => quote.id === agencyQuoteId)}
+        initialCustomer={store.customers.find(customer => customer.id === ticketCustomerId)}
+      />}
       {view === "commission-rules" && <RulesView store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "preventivatore" && <PreventivatoreView store={store} user={sessionUser} mutateStore={mutateStore} />}
     </AppChrome>
@@ -1173,7 +1190,7 @@ function AppChrome({
       <AppNavigation
         primaryItems={["dashboard", "caricamenti", ...(user.role === "operativo" ? ["customers"] : []), "call-calendar", "saved-quotes", "preventivatore"].flatMap((target) =>
           navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
-        menuItems={["offers", "sources", "commissions", "commission-rules", "users"].flatMap((target) =>
+        menuItems={["offers", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
           navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
         activeHref={currentPage?.href}
         onNavigate={(href) => onNavigate(viewFromPath(href), href)}
@@ -2244,7 +2261,11 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
                     } />
                   )}
                 </td>
-                <td>{customer.podPdr}</td>
+                <td>{customer.podPdr}
+                  {user.role === "admin" && customer.commodity !== "non_definito" && (
+                    <small><a href={`/agency-commissions/?customer=${encodeURIComponent(customer.id)}`}>Pratica agenzia</a></small>
+                  )}
+                </td>
                 <td>
                   <span className={`status-badge ${customer.commodity}`}>{commodityLabels[customer.commodity]}</span>
                 </td>
@@ -3370,13 +3391,23 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
       initialInput={{ ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
         phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
   </>;
+  const archiveAgencyEstimate = selected && user.role === "admin" ? estimateAlperiaQuoteCommission(
+    store.managedOffers.find(offer => offer.code === selected.selectedOfferCode) ?? {
+      code: selected.selectedOfferCode, commodity: selected.commodity,
+      customerType: selected.customerType, offerEasy: selected.selectedOfferName,
+    }, selected.annualConsumption, store.agencyCommissionTariffs,
+  ) : undefined;
   const detail = selected && <>
     <p>Data: {formatDate(selected.quoteDate)}</p>
     <div className="operations-detail"><p>Telefono: <strong>{selected.customerPhone || "—"}</strong></p><p>Fonte: <strong>{selected.sourceName || "—"}</strong></p>
       <p>Fornitura: <strong>{commodityLabels[selected.commodity]} · {selected.customerType}</strong></p><p>Offerta: <strong>{selected.selectedOfferName}</strong></p>
       <p>Consumo periodo: <strong>{selected.inputSnapshot.calculationModel === "fixed_excel" && selected.commodity === "gas" ? "Non disponibile" : `${selected.totalConsumption} ${selected.commodity === "luce" ? "kWh" : "Smc"}`}</strong></p><p>Consumo annuo: <strong>{selected.annualConsumption} {selected.commodity === "luce" ? "kWh" : "Smc"}</strong></p>
       <p>Spesa attuale: <strong>{selected.calculationSnapshot?.selectedOffer?.quotaConsumiKnown === false && selected.totalConsumption === 0 ? "Non disponibile" : formatEuro(selected.currentSpend)}</strong></p><p>Quota consumi proposta: <strong>{selected.calculationSnapshot?.selectedOffer?.quotaConsumiKnown === false ? "Da verificare" : formatEuro(selected.quotaConsumi)}</strong></p>
-      <p>Risparmio annuo: <strong>{formatEuro(selected.annualSaving)}</strong></p>{!isPersonalUser(user) && <p>Provvigione agenzia: <strong>{selected.calculationSnapshot?.selectedOffer?.commissionKnown === false ? "Da confermare" : formatEuro(selected.agencyCommission)}</strong></p>}
+      <p>Risparmio annuo: <strong>{formatEuro(selected.annualSaving)}</strong></p>
+      {archiveAgencyEstimate ? <div className="print-hidden">
+        <p>Stima provvigione 1° anno <strong>{formatEuro(archiveAgencyEstimate.firstYear)}</strong></p>
+        <p>Stima provvigione 2° anno <strong>{formatEuro(archiveAgencyEstimate.secondYear)}</strong></p>
+      </div> : !isPersonalUser(user) && <p>Provvigione agenzia: <strong>{selected.calculationSnapshot?.selectedOffer?.commissionKnown === false ? "Da confermare" : formatEuro(selected.agencyCommission)}</strong></p>}
       {selected.calculationSnapshot?.selectedOffer && <><p>PCV proposta: <strong>{formatEuro(selected.calculationSnapshot.selectedOffer.pcv)}/mese</strong></p><p>{quotePriceTitle(selected.calculationSnapshot.selectedOffer)}: <strong>{quotePriceText(selected.calculationSnapshot.selectedOffer, selected.commodity)}</strong></p></>}
     </div>
     {!selected.calculationSnapshot && <p className="muted-text">Preventivo storico: sono disponibili i valori salvati, senza il dettaglio completo della tariffa.</p>}
@@ -3403,6 +3434,7 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
         {detail}
         <div className="operations-actions">
           <button type="button" className="print-button" onClick={() => printEnergyQuote(savedQuoteName(selected))}>Stampa / salva PDF</button>
+          {user.role === "admin" && <a className="secondary-button" href={`/agency-commissions/?quote=${encodeURIComponent(selected.id)}`}>Apri pratica provvigionale</a>}
           <button type="button" className="secondary-button" onClick={() => {
             detailDialog.current?.close();
             setSelected(undefined);
@@ -3464,6 +3496,9 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     calculation.source.totalConsumption > 0 &&
     (quoteInput.commodity === "luce" || quoteInput.gasAnnualConsumption > 0);
   const quoteReady = Boolean(selectedOffer) && calculation.ready && (isFixedExcel || hasRequiredQuoteData);
+  const agencyEstimate = user.role === "admin" && quoteReady && selectedCatalogOffer
+    ? estimateAlperiaQuoteCommission(selectedCatalogOffer, calculation.source.annualConsumption, store.agencyCommissionTariffs)
+    : undefined;
   const selectedAnnualSaving = quoteReady && selectedOffer ? selectedOffer.annualSaving : undefined;
   const periodComparison = quotePeriodComparison(calculation, quoteInput);
   const periodSaving = quoteReady ? periodComparison.saving : undefined;
@@ -4044,6 +4079,10 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
                 Pulisci campi
               </button>
             </div>
+            {agencyEstimate && <div className="quote-mini-list print-hidden">
+              <div><span>Stima provvigione 1° anno</span><strong>{formatEuro(agencyEstimate.firstYear)}</strong></div>
+              <div><span>Stima provvigione 2° anno</span><strong>{formatEuro(agencyEstimate.secondYear)}</strong></div>
+            </div>}
             {calculation.warnings.length > 0 && <div role="alert">{calculation.warnings.map(message => <p key={message}>{message}</p>)}</div>}
             {selectedOffer?.notices?.map(message => <p className="muted-text" key={message}>{message}</p>)}
           </aside>

@@ -109,6 +109,37 @@ service cloud.firestore {
       allow read, write: if hasFullDataAccess();
     }
 
+    match /appData/agencyCommissionCases/items/{documentId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.id == documentId &&
+        request.resource.data.createdBy == access().id &&
+        exists(/databases/$(database)/documents/appData/customers/items/$(request.resource.data.customerId)) &&
+        request.resource.data.sourceId ==
+          get(/databases/$(database)/documents/appData/customers/items/$(request.resource.data.customerId)).data.sourceId &&
+        request.resource.data.offer ==
+          get(/databases/$(database)/documents/appData/agencyCommissionTariffs/items/$(request.resource.data.offer.id)).data;
+      allow update: if isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'scenario', 'notes', 'updatedAt', 'updatedBy', 'archivedAt'
+        ]) && request.resource.data.updatedBy == access().id;
+    }
+
+    match /appData/agencyCommissionMovements/items/{documentId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['id', 'caseId', 'kind', 'amount', 'date', 'reference', 'createdAt', 'createdBy']) &&
+        request.resource.data.id == documentId &&
+        request.resource.data.createdBy == access().id &&
+        request.resource.data.kind in ['maturato', 'storno', 'incasso', 'rimborso'] &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        exists(/databases/$(database)/documents/appData/agencyCommissionCases/items/$(request.resource.data.caseId));
+    }
+
+    match /appData/agencyCommissionTariffs/items/{documentId} {
+      allow read: if isAdmin();
+    }
+
     match /appData/marketVariables/items/{documentId} {
       allow read: if hasActiveAccess();
       allow write: if hasFullDataAccess();

@@ -90,6 +90,12 @@ La checklist di go-live e in `docs/GO_LIVE.md`.
 
 Verifica funzionale: `pnpm test:operations`, `pnpm test:pending-quotes` e `pnpm test:quote-bills`. Prima di distribuire questa versione pubblicare anche le regole Firestore aggiornate, che autorizzano le raccolte `customerTickets`, `managedOffers`, `pendingEnergyQuotes` e `quoteBillFiles` (incluse le parti degli allegati).
 
+## Provvigioni agenzia
+
+La voce **Provvigioni agenzia** è riservata agli admin. Il simulatore confronta i livelli Alperia con le categorie MET e AGF Energy del prospetto Agenzie AGF 60. L’archivio collega i POD/PDR alle fonti esistenti e consente di partire da un preventivo salvato. Le pratiche conservano la tariffa usata e distinguono le stime dagli estratti, dagli incassi e dalle rettifiche registrate.
+
+Il catalogo sta nella raccolta Firestore riservata agli admin. Il file di origine `data/agency-commission-catalog.json` è locale e ignorato da Git. Dopo aver pubblicato le regole Firestore aggiornate, carica il catalogo tramite `node scripts/seed-agency-commission-tariffs.mjs --apply`. Senza `--apply` lo script mostra il numero di tariffe.
+
 ## Calendario chiamate Energia
 
 Disponibile in `/call-calendar/` per admin e operativo. Importa il report clienti con `Contraente` in A e `Iniz. Rapp.` in I: una chiamata per codice fiscale/P. IVA e data di inizio rapporto, programmata dopo due mesi di calendario (fine mese adattato), con sabato anticipato al venerdì e domenica spostata al lunedì. Tutte le fonti sono gestite nell'area operativa, senza la funzione “Aiuta altre fonti”.

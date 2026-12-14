@@ -305,6 +305,9 @@ export function createDefaultClientStore(adminEmail: string, adminName = "Admin 
     commissionEntries: [],
     commissionPayments: [],
     commissionForecasts: [],
+    agencyCommissionCases: [],
+    agencyCommissionMovements: [],
+    agencyCommissionTariffs: [],
     commissionRules: seedRules(adminUser.id, createdAt),
     productionMetrics: seedProductionMetrics,
     marketVariables: seedMarketVariables(adminUser.id, createdAt),
@@ -329,6 +332,9 @@ export function normalizeStore(data: Partial<StoreData>, adminEmail?: string): S
   base.commissionEntries ??= [];
   base.commissionPayments ??= [];
   base.commissionForecasts ??= [];
+  base.agencyCommissionCases ??= [];
+  base.agencyCommissionMovements ??= [];
+  base.agencyCommissionTariffs ??= [];
   base.commissionRules ??= fallback.commissionRules;
   base.productionMetrics ??= fallback.productionMetrics;
   base.uploadedFiles = (base.uploadedFiles ?? []).slice().sort(compareUploadedFilesLatestFirst);

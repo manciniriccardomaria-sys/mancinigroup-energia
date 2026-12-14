@@ -3,6 +3,7 @@
 out/
 node_modules
 data/store.json
+data/agency-commission-catalog.json
 data/uploads/*
 .env*.local
 backups/
