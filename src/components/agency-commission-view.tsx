@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDownWideNarrow, Download, FilePlus2, ListChecks } from "lucide-react";
 import {
-  agencyMovementLabels, agencyPricingTypes, defaultAgencyScenario, estimateAgencyCommission, isAlperiaTariff,
+  agencyMovementLabels, defaultAgencyScenario, estimateAgencyCommission, isAlperiaTariff, matchesAgencyPricing,
   resolveAlperiaAgencyOffer, resolveMetAgencyOffer,
   summarizeAgencyMovements, validateAgencyScenario,
   type AgencyCommissionCase, type AgencyCommissionMovement, type AgencyEstimate, type AgencyMovementKind,
@@ -32,9 +32,11 @@ type Editor = {
 type NumericField = {
   [K in keyof AgencyScenario]-?: AgencyScenario[K] extends number | undefined ? K : never
 }[keyof AgencyScenario];
+type LinkedTariff = { code: string; name: string; pricingType: AgencyPricingType; active: boolean };
 
 const suppliers: AgencySupplier[] = ["Alperia", "MET", "AGF Energy"];
 const commodities = { luce: "Luce", gas: "Gas" };
+const pricingLabels = { fixed: "Fisso", variable: "Variabile" };
 const outcomes = { regolare: "Ordinario", azzeramento: "Azzeramento art. 9.5", solo_fisso: "Solo fisso art. 9.10" } as const;
 const formValue = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -193,7 +195,7 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
   const [supplier, setSupplier] = useState<AgencySupplier>("Alperia");
   const [commodity, setCommodity] = useState<"luce" | "gas">("luce");
   const [segment, setSegment] = useState("");
-  const [pricing, setPricing] = useState<AgencyPricingType | "">("");
+  const [pricing, setPricing] = useState<AgencyPricingType | "unlinked" | "">("");
   const [activeOnly, setActiveOnly] = useState(false);
   const [scenario, setScenario] = useState(() => defaultAgencyScenario("luce"));
   const [selectedOfferId, setSelectedOfferId] = useState("");
@@ -214,9 +216,9 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
     if (tab === "registro" && (selectedCase || showEditor)) casePanel.current?.scrollIntoView({ block: "start" });
   }, [tab, selectedOfferId, selectedCase, showEditor]);
   const date = italyDate();
-  const { activeOfferIds, alperiaTypes } = useMemo(() => {
+  const { activeOfferIds, alperiaTariffs } = useMemo(() => {
     const activeOfferIds = new Set<string>();
-    const alperiaTypes = new Map<string, Set<AgencyPricingType>>();
+    const alperiaTariffs = new Map<string, LinkedTariff[]>();
     for (const tariff of store.managedOffers) {
       if (tariff.met) {
         const level = tariff.active && resolveMetAgencyOffer(tariff, catalog);
@@ -225,19 +227,21 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
       }
       const level = resolveAlperiaAgencyOffer(tariff, catalog);
       if (!level) continue;
-      const types = alperiaTypes.get(level.id) ?? new Set<AgencyPricingType>();
-      types.add(tariff.pricingType ?? "variable");
-      alperiaTypes.set(level.id, types);
-      if (tariff.active && (!tariff.alperia?.validFrom || tariff.alperia.validFrom <= date) &&
-          (!tariff.alperia?.validThrough || tariff.alperia.validThrough >= date)) activeOfferIds.add(level.id);
+      const active = tariff.active && (!tariff.alperia?.validFrom || tariff.alperia.validFrom <= date) &&
+        (!tariff.alperia?.validThrough || tariff.alperia.validThrough >= date);
+      const linked = alperiaTariffs.get(level.id) ?? [];
+      linked.push({ code: tariff.code, name: tariff.offerEasy, pricingType: tariff.pricingType ?? "variable", active });
+      alperiaTariffs.set(level.id, linked);
+      if (active) activeOfferIds.add(level.id);
     }
-    return { activeOfferIds, alperiaTypes };
+    return { activeOfferIds, alperiaTariffs };
   }, [store.managedOffers, catalog, date]);
 
   const offers = catalog.filter(offer => offer.commodity === commodity && offer.supplier === supplier);
   const groups = [...new Set(offers.map(offer => offer.segment))];
   const scoped = offers.filter(offer =>
-    (!segment || offer.segment === segment) && (!pricing || agencyPricingTypes(offer, alperiaTypes).includes(pricing)) &&
+    (!segment || offer.segment === segment) && matchesAgencyPricing(offer, pricing,
+      alperiaTariffs.get(offer.id)?.filter(tariff => !activeOnly || tariff.active).map(tariff => tariff.pricingType)) &&
     (supplier !== "Alperia" || !activeOnly || activeOfferIds.has(offer.id))
   );
   const driver = scoped.find(offer => offer.kind === "alperia" && (offer.postMonthly > 0 || offer.segment === "Personalizzata")) ?? scoped[0];
@@ -386,7 +390,10 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
     {tab === "simulatore" && <section className="panel">
       <h2>Confronto delle offerte</h2>
       <div className="agency-fields agency-filters">
-        <label>Fornitore<select value={supplier} onChange={event => { setSupplier(event.target.value as AgencySupplier); setSegment(""); setSelectedOfferId(""); }}>
+        <label>Fornitore<select value={supplier} onChange={event => {
+          setSupplier(event.target.value as AgencySupplier); setSegment(""); setSelectedOfferId("");
+          if (pricing === "unlinked") setPricing("");
+        }}>
           {suppliers.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Fornitura<select value={commodity} onChange={event => {
           const value = event.target.value as typeof commodity;
@@ -395,19 +402,28 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
         <label>Categoria<select value={segment} onChange={event => { setSegment(event.target.value); setSelectedOfferId(""); }}>
           <option value="">Tutte</option>{groups.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Tipo di prezzo<select value={pricing} onChange={event => {
-          setPricing(event.target.value as typeof pricing); setSelectedOfferId("");
+          const value = event.target.value as typeof pricing;
+          setPricing(value); setSelectedOfferId("");
+          if (value === "unlinked") setActiveOnly(false);
         }}>
           <option value="">Tutti</option><option value="fixed">Fisso</option><option value="variable">Variabile</option>
+          {supplier === "Alperia" && <option value="unlinked">Senza offerta collegata</option>}
         </select></label>
-        {supplier === "Alperia" && <label>Catalogo preventivatore<select value={activeOnly ? "attive" : "tutte"} onChange={event => setActiveOnly(event.target.value === "attive")}>
+        {supplier === "Alperia" && <label>Catalogo preventivatore<select value={activeOnly ? "attive" : "tutte"} onChange={event => {
+          const onlyActive = event.target.value === "attive";
+          setActiveOnly(onlyActive); setSelectedOfferId("");
+          if (onlyActive && pricing === "unlinked") setPricing("");
+        }}>
           <option value="tutte">Tutti i livelli del mandato</option><option value="attive">Solo offerte attive</option></select></label>}
       </div>
+      {supplier === "Alperia" && <p className="muted-text">Per stimare i livelli del mandato senza una tariffa nel preventivatore, scegli «Senza offerta collegata».</p>}
       {driver && <ScenarioFields offer={driver} scenario={scenario} onChange={setScenario} allowMultiple comparePost={scoped.some(offer => offer.kind === "alperia" && offer.postMonthly > 0)} />}
       {simError && <p role="status" className="alert error">{simError}</p>}
       <div className="table-wrap"><table className="agency-data">
-        <thead><tr><th>Offerta</th><th>1° anno</th><th>2° anno</th><th>Totale 24 mesi</th><th>Stato</th><th>Azioni</th></tr></thead>
+        <thead><tr><th>{supplier === "Alperia" ? "Livello del mandato" : "Offerta"}</th><th>1° anno</th><th>2° anno</th><th>Totale 24 mesi</th><th>Stato</th><th>Azioni</th></tr></thead>
         <tbody>{groups.filter(group => !segment || group === segment).map(group => ranked.some(item => item.offer.segment === group) && <AgencyGroup
           key={group} group={group} ranked={ranked.filter(item => item.offer.segment === group)} activeOfferIds={activeOfferIds}
+          alperiaTariffs={alperiaTariffs}
           selectedOfferId={selectedOfferId} setSelectedOfferId={setSelectedOfferId} newCase={newCase} canCreate={ledgerAvailable} />)}
         {!ranked.length && <tr><td className="empty-state" colSpan={6}>Nessun risultato per le impostazioni selezionate.</td></tr>}</tbody>
       </table></div>
@@ -518,10 +534,11 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
   </div>;
 }
 
-function AgencyGroup({ group, ranked, activeOfferIds, selectedOfferId, setSelectedOfferId, newCase, canCreate }: {
+function AgencyGroup({ group, ranked, activeOfferIds, alperiaTariffs, selectedOfferId, setSelectedOfferId, newCase, canCreate }: {
   group: string;
   ranked: { offer: AgencyOffer; estimate: AgencyEstimate }[];
   activeOfferIds: Set<string>;
+  alperiaTariffs: ReadonlyMap<string, LinkedTariff[]>;
   selectedOfferId: string;
   setSelectedOfferId: (value: string) => void;
   newCase: (offer: AgencyOffer) => void;
@@ -530,7 +547,11 @@ function AgencyGroup({ group, ranked, activeOfferIds, selectedOfferId, setSelect
   return <>
     <tr className="agency-category"><th colSpan={6} scope="rowgroup">{group}</th></tr>
     {ranked.map(({ offer, estimate }) => <tr key={offer.id} className={activeOfferIds.has(offer.id) ? "agency-active-offer" : undefined}>
-      <td><strong>{offer.name}</strong>{activeOfferIds.has(offer.id) && <small>Nel preventivatore</small>}</td>
+      <td><strong>{offer.name}</strong>{offer.kind === "alperia"
+        ? (alperiaTariffs.get(offer.id)?.map(tariff => <small key={tariff.code}>
+            {tariff.name} · {pricingLabels[tariff.pricingType]}{tariff.active ? "" : " · Non attiva"}
+          </small>) ?? <small className="muted-text">Solo livello provvigionale</small>)
+        : activeOfferIds.has(offer.id) && <small>Nel preventivatore</small>}</td>
       <td>{formatEuro(estimate.firstYear)}</td><td>{formatEuro(estimate.secondYear)}</td>
       <td><strong>{formatEuro(estimate.total)}</strong>{estimate.post > 0 && <small>Post a parte {formatEuro(estimate.post)}</small>}</td>
       <td>{estimate.warnings[0] || "—"}</td>

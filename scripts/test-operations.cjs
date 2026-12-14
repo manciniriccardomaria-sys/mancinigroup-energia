@@ -10,7 +10,7 @@ const { calculateEnergyQuote, defaultEnergyQuoteInput } = require('../src/lib/qu
 const { offerCatalog, defaultQuoteOffers, normalizeManagedOffers } = require('../src/lib/offers.ts');
 const { paymentGate, addCalendarMonths, unpaidCommissionAlerts, commissionPaymentMonths } = require('../src/lib/payment-gate.ts');
 const { normalizeStore, addEnergyQuoteToStore } = require('../src/lib/client-store.ts');
-const { agencyPricingTypes, estimateAgencyQuoteCommission, resolveMetAgencyOffer } =
+const { agencyPricingTypes, estimateAgencyQuoteCommission, matchesAgencyPricing, resolveMetAgencyOffer } =
   require('../src/lib/agency-commissions.ts');
 
 for (const [commodity, label] of [['gas', 'Gas'], ['luce', 'Power']]) {
@@ -28,8 +28,17 @@ for (const [commodity, label] of [['gas', 'Gas'], ['luce', 'Power']]) {
   assert.equal(resolveMetAgencyOffer(standardQuote, [normal, variant]), normal);
   assert.deepEqual(estimateAgencyQuoteCommission(quote, 8000, [normal, variant]),
     estimateAgencyQuoteCommission(standardQuote, 8000, [normal, variant]));
-  assert.deepEqual(agencyPricingTypes(variant, new Map()), ['fixed']);
+  assert.deepEqual(agencyPricingTypes(variant), ['fixed']);
+  assert.equal(matchesAgencyPricing(variant, 'unlinked'), false);
 }
+
+const alperiaGasLevel = { kind: 'alperia', supplier: 'Alperia', commodity: 'gas', name: 'Standard' };
+assert.equal(matchesAgencyPricing(alperiaGasLevel, 'unlinked'), true);
+assert.equal(matchesAgencyPricing(alperiaGasLevel, 'fixed'), false);
+assert.equal(matchesAgencyPricing(alperiaGasLevel, 'variable'), false);
+assert.equal(matchesAgencyPricing(alperiaGasLevel, ''), true);
+assert.equal(matchesAgencyPricing(alperiaGasLevel, 'unlinked', ['variable']), false);
+assert.equal(matchesAgencyPricing(alperiaGasLevel, 'variable', ['variable']), true);
 
 const variables = ['pun_mono', 'pun_f1', 'pun_f2', 'pun_f3', 'mercato_capacita', 'dispacciamento', 'psv'].map((key) => ({
   key, monthKey: '2026-01', value: key.startsWith('pun') ? 0.1 : key === 'psv' ? 0.3 : key === 'mercato_capacita' ? 0.002 : 0.003

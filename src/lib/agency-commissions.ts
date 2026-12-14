@@ -153,14 +153,22 @@ export function resolveMetAgencyOffer(tariff: AgencyQuoteTariff, catalog: Agency
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-export function agencyPricingTypes(offer: AgencyOffer, alperiaTypes: ReadonlyMap<string, ReadonlySet<AgencyPricingType>>): readonly AgencyPricingType[] {
-  if (offer.kind === "alperia") return [...(alperiaTypes.get(offer.id) ?? [])];
+export function agencyPricingTypes(offer: AgencyOffer, alperiaTypes: readonly AgencyPricingType[] = []): readonly AgencyPricingType[] {
+  if (offer.kind === "alperia") return alperiaTypes;
   if (offer.kind === "agf") return ["variable"];
   const words = slugify(offer.name).split("-");
   if (words.includes("fix") && words.includes("flex")) return ["fixed", "variable"];
   if (words.some(word => ["flex", "dynamic", "flash", "index"].includes(word))) return ["variable"];
   if (words.some(word => ["fix", "cer", "year", "long", "2you", "4you", "one"].includes(word))) return ["fixed"];
   return [];
+}
+
+export function matchesAgencyPricing(
+  offer: AgencyOffer, pricing: AgencyPricingType | "unlinked" | "", alperiaTypes?: readonly AgencyPricingType[],
+) {
+  if (!pricing) return true;
+  const types = agencyPricingTypes(offer, alperiaTypes);
+  return pricing === "unlinked" ? offer.kind === "alperia" && !types.length : types.includes(pricing);
 }
 
 export function defaultAgencyScenario(commodity: Supply): AgencyScenario {
