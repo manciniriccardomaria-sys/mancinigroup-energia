@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowDownWideNarrow, Download, FilePlus2, ListChecks } from "lucide-react";
+import { ArrowDownWideNarrow, BadgeEuro, Download, FilePlus2, ListChecks } from "lucide-react";
+import { FrontlineCommissionView } from "./frontline-commission-view";
 import {
   agencyMovementLabels, defaultAgencyScenario, estimateAgencyCommission, isAlperiaTariff, matchesAgencyPricing,
   resolveAlperiaAgencyOffer, resolveMetAgencyOffer,
@@ -193,7 +194,7 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
     ? item.quoteId === initialQuote.id
     : item.customerId === initialCustomer?.id && !item.archivedAt
   ).sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
-  const [tab, setTab] = useState(initialQuote || initialCustomer ? "registro" : "simulatore");
+  const [tab, setTab] = useState(initialQuote || initialCustomer ? "registro" : "offerte");
   const [supplier, setSupplier] = useState<AgencySupplier>("Alperia");
   const [commodity, setCommodity] = useState<"luce" | "gas">("luce");
   const [segment, setSegment] = useState("");
@@ -384,6 +385,7 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
   return <div className="agency-commission-view print-hidden">
     <section className="panel">
       <nav className="agency-tabs" aria-label="Provvigioni agenzia">
+        <button type="button" className={tab === "offerte" ? "primary-button" : "secondary-button"} aria-pressed={tab === "offerte"} onClick={() => setTab("offerte")}><BadgeEuro size={16}/> Offerte attive</button>
         <button type="button" className={tab === "simulatore" ? "primary-button" : "secondary-button"} aria-pressed={tab === "simulatore"} onClick={() => setTab("simulatore")}><ArrowDownWideNarrow size={16}/> Simulatore</button>
         <button type="button" className={tab === "registro" ? "primary-button" : "secondary-button"} aria-pressed={tab === "registro"} onClick={() => setTab("registro")}><ListChecks size={16}/> Pratiche e incassi</button>
       </nav>
@@ -391,6 +393,8 @@ export function AgencyCommissionView({ store, user, initialQuote, initialCustome
     {(!ledgerAvailable || !catalog.length) && <p className="alert error" role="status">{ledgerAvailable
       ? "Il catalogo provvigionale non è ancora caricato." : "Le autorizzazioni per il registro provvigioni agenzia non sono attive su questo ambiente."}</p>}
     {error && <p className="alert error" role="alert">{error}</p>}
+
+    {tab === "offerte" && <FrontlineCommissionView managedOffers={store.managedOffers} agencyCommissionTariffs={catalog} date={date} />}
 
     {tab === "simulatore" && <section className="panel">
       <h2>Confronto delle offerte</h2>

@@ -140,16 +140,21 @@ function metBusinessName(name: string) {
     .replace(/-mesi$/, "");
 }
 
+function metCommissionName(name: string) {
+  return metBusinessName(name).replace(/^4-home-/, "4home-")
+    .replace(/^(4home-(?:power|gas)-(?:fix|flex))-(?:12|24|36)$/, "$1");
+}
+
 export function resolveMetAgencyOffer(tariff: AgencyQuoteTariff, catalog: AgencyOffer[]) {
-  const candidates = catalog.filter(offer => offer.supplier === "MET" && offer.commodity === tariff.commodity &&
-    (offer.segment === "Residenziale") === (tariff.customerType === "RES"));
-  const businessName = metBusinessName(tariff.offerEasy);
-  const matches = /^business-(fix|flex)-/.test(businessName)
-    ? candidates.filter(offer => metBusinessName(offer.name) === businessName)
-    : candidates.filter(offer => {
-        const base = slugify(offer.name.split("/")[0].replace(/\s*\(.*\)$/, ""));
-        return `-${slugify(tariff.offerEasy)}-`.includes(`-${base}-`);
-      });
+  const name = metCommissionName(tariff.offerEasy);
+  const matches = catalog.filter(offer => {
+    if (offer.supplier !== "MET" || offer.commodity !== tariff.commodity ||
+        (offer.segment === "Residenziale") !== (tariff.customerType === "RES")) return false;
+    const level = metCommissionName(offer.name);
+    if (level === name) return true;
+    const common = level.match(/^(.*)-fix-flex(?:-24-36)?$/)?.[1];
+    return Boolean(common && (name === `${common}-fix` || name === `${common}-flex`));
+  });
   return matches.length === 1 ? matches[0] : undefined;
 }
 

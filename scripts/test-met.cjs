@@ -12,6 +12,8 @@ const { defaultQuoteOffers, normalizeManagedOffers } = require('../src/lib/offer
 const { metOfferCatalog } = require('../src/lib/met-offers.ts');
 const { normalizeStore, addEnergyQuoteToStore } = require('../src/lib/client-store.ts');
 const { calculateMetOffer, metMonthlyPcv } = require('../src/lib/met-calculator.ts');
+const { resolveMetAgencyOffer } = require('../src/lib/agency-commissions.ts');
+const { estimateFrontlineSplit } = require('../src/lib/frontline-commission-estimate.ts');
 
 const find = name => metOfferCatalog.find(offer => offer.offerEasy === `MET ${name}`);
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
@@ -120,6 +122,24 @@ const legacyProPower = {
   met: { ...legacy.met, conditionDate: '2026-10-02', fixedMonths: 24,
     fixedStartDate: '2027-01-01', renewalSpread: .028 }
 };
+// Il livello 4Home è distinto da Home e vale per Fix, Flex e le durate standard.
+const retailRates = [
+  { supplier: 'MET', commodity: 'luce', segment: 'Residenziale', name: 'Home Power Fix/Flex' },
+  { supplier: 'MET', commodity: 'luce', segment: 'Residenziale', name: '4Home Power Fix/Flex/24/36' },
+];
+assert.equal(resolveMetAgencyOffer(find('4 HOME POWER FIX 24'), retailRates), retailRates[1]);
+assert.equal(resolveMetAgencyOffer(find('4 HOME POWER FLEX'), retailRates), retailRates[1]);
+assert.equal(resolveMetAgencyOffer(find('HOME POWER FLEX'), retailRates), retailRates[0]);
+assert.equal(resolveMetAgencyOffer(legacyProPower, retailRates), undefined);
+const businessRate = {
+  kind: 'met-volume', commodity: 'luce', segment: 'Micro business', minimum: 0,
+  acquisition: 30, upfrontVolume: 0, recurringVolume: 2, fidelity: 0, sepa: 7,
+};
+assert.deepEqual(estimateFrontlineSplit(businessRate, 45000), {
+  first: { agency: 120, frontline: 35, remainder: 85 },
+  second: { agency: 120, frontline: 35, remainder: 85 },
+  warnings: [],
+});
 const legacyProGas = { ...legacy, id: '026846GNFML46XX2974HMFXE24PROMET', code: '026846GNFML46XX2974HMFXE24PROMET' };
 assert.ok(!offers.some(offer => [legacyProPower.code, legacyProGas.code].includes(offer.code)));
 const proQuote = quote(legacyProPower, { supplyStartDate: '2026-12-01' });

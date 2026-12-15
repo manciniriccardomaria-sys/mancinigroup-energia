@@ -3536,3 +3536,26 @@ td small {
 .agency-estimate {
   margin-top: 16px;
 }
+
+.frontline-commission-table {
+  min-width: 970px;
+}
+
+.frontline-commission-table tbody th {
+  min-width: 220px;
+  text-align: left;
+}
+
+.frontline-commission-table td {
+  white-space: nowrap;
+}
+
+.frontline-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.frontline-volume input {
+  width: 105px;
+}
