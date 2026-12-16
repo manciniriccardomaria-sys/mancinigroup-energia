@@ -3,10 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { Calculator, ClipboardList, Plus } from "lucide-react";
 import { formatDate, normalizePodPdr } from "@/lib/normalize";
-import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, savePendingQuote, setPendingQuoteStatus, visiblePendingQuotes } from "@/lib/pending-quotes";
+import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, visiblePendingQuotes } from "@/lib/pending-quotes";
 import { deleteQuoteBill, MAX_BILL_FILES, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
 import { activeSourcesForUser, isPersonalUser } from "@/lib/view-model";
-import type { PendingEnergyQuote, PendingQuoteStatus, QuoteBillAttachment, SessionUser, StoreData } from "@/lib/types";
+import type { PendingEnergyQuote, PendingQuoteStatus, QuoteBillAttachment, QuoteBoardStage, SessionUser, StoreData } from "@/lib/types";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 
 type Props = {
@@ -14,9 +14,12 @@ type Props = {
   user: SessionUser;
   mutateStore: (change: (draft: StoreData) => void, message: string) => Promise<boolean>;
   onPrepare: (quote: PendingEnergyQuote) => void;
+  kanban?: boolean;
 };
 
-export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Props) {
+const boardStages = Object.keys(quoteBoardStageLabels) as QuoteBoardStage[];
+
+export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban = false }: Props) {
   const [editing, setEditing] = useState<PendingEnergyQuote | "new">();
   const [files, setFiles] = useState<File[]>([]);
   const [search, setSearch] = useState("");
@@ -34,8 +37,13 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Prop
   const matchedCustomer = converting && podPdr.trim() ? store.customers.find((customer) => customer.podPdrNorm === normalizePodPdr(podPdr)) : undefined;
   const differentSource = matchedCustomer && matchedCustomer.sourceId !== converting?.sourceId;
 
+  function showForm() {
+    if (kanban) window.scrollTo({ top: 0 });
+  }
+
   function edit(quote: PendingEnergyQuote | "new") {
     setEditing(quote); setFiles([]); setError(""); setConverting(undefined);
+    showForm();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -59,8 +67,9 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Prop
         sourceId,
         dueDate: String(data.get("dueDate") ?? ""),
         notes: String(data.get("notes") ?? ""),
+        driveFolderUrl: data.get("driveFolderUrl")?.toString(),
         attachments: [...(current?.attachments ?? []), ...uploaded]
-      }, current?.id), current ? "Richiesta e bollette aggiornate." : "Preventivo da preparare inserito.");
+      }, current?.id), current ? "Richiesta aggiornata." : "Richiesta inserita in coda.");
       if (saved) { setEditing(undefined); setFiles([]); }
       else await Promise.allSettled(uploaded.map(deleteQuoteBill));
     } catch (problem) {
@@ -71,10 +80,56 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Prop
 
   async function changeStatus(quote: PendingEnergyQuote, status: PendingQuoteStatus) {
     setError("");
-    if (status === "convertito") { setConverting(quote); setPodPdr(quote.podPdr ?? ""); setEditing(undefined); return; }
+    if (status === "convertito") {
+      setConverting(quote); setPodPdr(quote.podPdr ?? ""); setEditing(undefined);
+      showForm();
+      return;
+    }
     setSaving(true);
     try { await mutateStore((draft) => setPendingQuoteStatus(draft, user, quote.id, status), "Stato del preventivo aggiornato."); }
     finally { setSaving(false); }
+  }
+
+  async function moveCard(quote: PendingEnergyQuote, stage: QuoteBoardStage) {
+    setSaving(true); setError("");
+    try { await mutateStore((draft) => setQuoteBoardStage(draft, user, quote.id, stage), `Pratica spostata in ${quoteBoardStageLabels[stage]}.`); }
+    finally { setSaving(false); }
+  }
+
+  const cardsByStage = new Map(boardStages.map((stage) => [stage, [] as PendingEnergyQuote[]]));
+  if (kanban) {
+    const customersById = new Map(store.customers.map((customer) => [customer.id, customer]));
+    for (const quote of filtered) {
+      const customer = quote.convertedCustomerId ? customersById.get(quote.convertedCustomerId) : undefined;
+      cardsByStage.get(quoteBoardStage(quote, customer))?.push(quote);
+    }
+  }
+
+  function renderCards(stage: QuoteBoardStage) {
+    const cards = cardsByStage.get(stage) ?? [];
+    if (!cards.length) return <p className="quote-board-empty">Nessuna pratica</p>;
+    return <ul className="quote-board-cards">
+      {cards.map((quote) => {
+        const name = `${quote.firstName} ${quote.lastName}`.trim() || "Cliente senza nome";
+        const converted = pendingQuoteStatus(quote) === "convertito";
+        return <li className="quote-board-card" key={quote.id}>
+          <h3>{name}</h3>
+          <p>{quote.customerType === "RES" ? "Residenziale" : "Business"} · {quote.commodity === "luce" ? "Luce" : "Gas"}</p>
+          {quote.dueDate && <p>Entro il {formatDate(quote.dueDate)}</p>}
+          {quote.podPdr && <p>{quote.podPdr}</p>}
+          {quote.attachments?.length ? <QuoteBillAttachments quote={quote} /> : null}
+          {quote.driveFolderUrl && <a className="quote-board-drive" href={quote.driveFolderUrl} target="_blank" rel="noopener noreferrer">Cartella Drive</a>}
+          <div className="quote-board-actions">
+            {!converted && stage !== "ko" && <button className="primary-button" disabled={saving} type="button" onClick={() => onPrepare(quote)}>{quote.completedQuoteId ? "Rivedi preventivo" : "Prepara preventivo"}</button>}
+            <button className="secondary-button" disabled={saving} type="button" onClick={() => edit(quote)}>Modifica</button>
+            {!converted && (stage === "accettati" || stage === "attivi") && <button className="secondary-button" disabled={saving} type="button" onClick={() => void changeStatus(quote, "convertito")}>Collega contratto</button>}
+          </div>
+          <label>Sposta pratica<select aria-label={`Sposta pratica di ${name}`} value={stage} disabled={saving} onChange={(event) => void moveCard(quote, event.target.value as QuoteBoardStage)}>
+            {boardStages.map((option) => <option key={option} value={option}>{quoteBoardStageLabels[option]}</option>)}
+          </select></label>
+        </li>;
+      })}
+    </ul>;
   }
 
   async function convert(event: FormEvent<HTMLFormElement>) {
@@ -88,31 +143,37 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Prop
   }
 
   return (
-    <section className="panel pending-quotes-panel print-hidden" aria-labelledby="pending-quotes-title">
+    <section className="panel pending-quotes-panel print-hidden" aria-label={kanban ? "Kanban pratiche" : undefined} aria-labelledby={kanban ? undefined : "pending-quotes-title"}>
       <div className="section-heading">
-        <div>
+        {kanban ? <label className="quote-board-search">Cerca pratica<input value={search} onChange={(event) => setSearch(event.target.value)} type="search" /></label> : <div>
           <p className="eyebrow"><ClipboardList size={16} aria-hidden="true" /> Richieste e bollette</p>
           <h2 id="pending-quotes-title">Preventivi da gestire ({requests.length})</h2>
           <p className="muted-text">Carica le bollette e segui il preventivo fino alla conversione.</p>
-        </div>
-        <button className="primary-button" disabled={saving} type="button" onClick={() => edit("new")}><Plus size={18} aria-hidden="true" /> Aggiungi preventivo da fare</button>
+        </div>}
+        <button className="primary-button" disabled={saving} type="button" onClick={() => edit("new")}><Plus size={18} aria-hidden="true" /> {kanban ? "Aggiungi in coda" : "Aggiungi preventivo da fare"}</button>
       </div>
       {error && <p role="alert">{error}</p>}
       {editing && <form className="pending-quote-form" key={current?.id ?? "new"} onSubmit={submit}>
-        <h3>{current ? "Modifica richiesta" : "Nuovo preventivo da fare"}</h3>
+        <h3>{current ? "Modifica richiesta" : kanban ? "Nuova pratica in coda" : "Nuovo preventivo da fare"}</h3>
         <fieldset disabled={saving}>
         <div className="pending-quote-fields">
           <label>Nome<input name="firstName" required defaultValue={current?.firstName} /></label>
           <label>Cognome<input name="lastName" required defaultValue={current?.lastName} /></label>
-          <label>Telefono<input name="phone" type="tel" defaultValue={current?.phone} /></label>
           <label>Fornitura<select name="commodity" disabled={Boolean(current?.convertedCustomerId)} defaultValue={current?.commodity ?? "luce"}><option value="luce">Luce</option><option value="gas">Gas</option></select></label>
           <label>Tipologia cliente<select name="customerType" defaultValue={current?.customerType ?? "RES"}><option value="RES">Residenziale</option><option value="BUS">Business</option></select></label>
-          {!isPersonalUser(user) && <label>Fonte<select name="sourceId" disabled={Boolean(current?.convertedCustomerId)} defaultValue={current?.sourceId ?? ""}><option value="">Da assegnare</option>{sources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
-          <label>Da fare entro<input name="dueDate" type="date" defaultValue={current?.dueDate} /></label>
-          <label className="pending-quote-notes">Bollette da preventivare<input name="bills" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setError(""); }} /><small>PDF, JPG, PNG o WebP · massimo 10 MB per file e cinque bollette per richiesta. Nome e cognome sono quelli inseriti sopra.</small></label>
+          <label className="pending-quote-notes">Allegati<input name="bills" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setError(""); }} /><small>Fino a 5 file PDF, JPG, PNG o WebP, massimo 10 MB ciascuno.</small></label>
           {files.length > 0 && <p className="pending-quote-notes">Da caricare: {files.map((file) => file.name).join(", ")}</p>}
           {current?.attachments?.length ? <div className="pending-quote-notes"><p>Bollette già caricate</p><QuoteBillAttachments quote={current} /></div> : null}
-          <label className="pending-quote-notes">Note<textarea name="notes" rows={3} placeholder="Dati da recuperare, dettagli della richiesta…" defaultValue={current?.notes} /></label>
+          {kanban && <label className="pending-quote-notes">Link alla cartella Google Drive<input name="driveFolderUrl" type="url" defaultValue={current?.driveFolderUrl} /></label>}
+          <details className="pending-quote-notes" open={!kanban}>
+            <summary>Altri dati</summary>
+            <div className="pending-quote-fields">
+              <label>Telefono<input name="phone" type="tel" defaultValue={current?.phone} /></label>
+              {!isPersonalUser(user) && <label>Fonte<select name="sourceId" disabled={Boolean(current?.convertedCustomerId)} defaultValue={current?.sourceId ?? ""}><option value="">Da assegnare</option>{sources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
+              <label>Da fare entro<input name="dueDate" type="date" defaultValue={current?.dueDate} /></label>
+              <label className="pending-quote-notes">Note<textarea name="notes" rows={3} defaultValue={current?.notes} /></label>
+            </div>
+          </details>
         </div>
         <div className="operations-actions"><button className="primary-button" type="submit">{saving ? "Caricamento e salvataggio…" : "Salva richiesta"}</button><button className="secondary-button" type="button" onClick={() => { setEditing(undefined); setFiles([]); }}>Annulla</button></div>
         </fieldset>
@@ -126,6 +187,18 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Prop
         {!converting.sourceId && <p role="alert">Assegna una fonte dalla modifica della richiesta prima di convertire.</p>}
         <div className="operations-actions"><button className="primary-button" disabled={saving || Boolean(differentSource) || !converting.sourceId} type="submit">{saving ? "Conversione…" : "Conferma conversione"}</button><button className="secondary-button" disabled={saving} type="button" onClick={() => setConverting(undefined)}>Annulla</button></div>
       </form>}
+      {kanban ? <>
+        <div className="quote-board">
+          {boardStages.filter((stage) => stage !== "ko").map((stage) => <section key={stage} className="quote-board-column" data-stage={stage} aria-labelledby={`quote-board-${stage}`}>
+            <h2 id={`quote-board-${stage}`}>{quoteBoardStageLabels[stage]} <span>{cardsByStage.get(stage)?.length}</span></h2>
+            {renderCards(stage)}
+          </section>)}
+        </div>
+        <details className="quote-board-ko">
+          <summary>KO <span>{cardsByStage.get("ko")?.length}</span></summary>
+          {renderCards("ko")}
+        </details>
+      </> : <>
       <div className="operations-filters">
         <label>Cerca cliente, fonte, POD/PDR o note<input value={search} onChange={(event) => setSearch(event.target.value)} type="search" /></label>
         <label>Stato<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="tutti">Tutti</option>{Object.entries(pendingQuoteStatusLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select></label>
@@ -142,6 +215,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare }: Prop
         </tr>)}
         {!filtered.length && <tr><td colSpan={8} className="empty-state">{requests.length ? "Nessuna richiesta trovata." : "Nessun preventivo da fare. Aggiungi una richiesta per iniziare."}</td></tr>}
       </tbody></table></div>
+      </>}
     </section>
   );
 }

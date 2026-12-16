@@ -119,6 +119,7 @@ export type CustomerTicket = {
 
 export type EnergyQuote = {
   calculationSnapshot?: EnergyQuoteCalculation;
+  pendingQuoteId?: string;
   name?: string;
   id: string;
   quoteDate: string;
@@ -147,6 +148,7 @@ export type EnergyQuote = {
 };
 
 export type PendingQuoteStatus = "da_preventivare" | "preventivato" | "inviato_alla_fonte" | "convertito";
+export type QuoteBoardStage = "in_coda" | "preventivati" | "accettati" | "attivi" | "ko";
 
 export type QuoteBillAttachment = {
   id: string;
@@ -170,6 +172,8 @@ export type PendingEnergyQuote = {
   dueDate?: string;
   completedQuoteId?: string;
   status?: PendingQuoteStatus;
+  boardStage?: QuoteBoardStage;
+  driveFolderUrl?: string;
   attachments?: QuoteBillAttachment[];
   podPdr?: string;
   convertedCustomerId?: string;

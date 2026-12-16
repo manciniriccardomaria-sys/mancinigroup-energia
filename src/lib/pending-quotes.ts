@@ -1,9 +1,17 @@
-import type { PendingEnergyQuote, PendingQuoteStatus, SessionUser, StoreData } from "./types";
+import type { Customer, EnergyQuote, PendingEnergyQuote, PendingQuoteStatus, QuoteBoardStage, SessionUser, StoreData } from "./types";
 import { isPersonalUser } from "./view-model";
 import { addCustomerToStore } from "./client-store";
 import { normalizePodPdr } from "./normalize";
 
-type PendingQuoteInput = Pick<PendingEnergyQuote, "firstName" | "lastName" | "phone" | "commodity" | "customerType" | "sourceId" | "notes" | "dueDate" | "attachments">;
+type PendingQuoteInput = Pick<PendingEnergyQuote, "firstName" | "lastName" | "phone" | "commodity" | "customerType" | "sourceId" | "notes" | "dueDate" | "attachments" | "driveFolderUrl">;
+
+export const quoteBoardStageLabels: Record<QuoteBoardStage, string> = {
+  in_coda: "In coda",
+  preventivati: "Preventivati",
+  accettati: "Accettati in corso",
+  attivi: "Attivi",
+  ko: "KO"
+};
 
 export const pendingQuoteStatusLabels: Record<PendingQuoteStatus, string> = {
   da_preventivare: "Da preventivare",
@@ -20,6 +28,34 @@ export function visiblePendingQuotes(store: StoreData, user: SessionUser) {
   return store.pendingEnergyQuotes.filter((quote) => !isPersonalUser(user) || quote.createdBy === user.id);
 }
 
+export function quoteBoardStage(quote: PendingEnergyQuote, customer?: Customer): QuoteBoardStage {
+  if (quote.boardStage) return quote.boardStage;
+  const status = pendingQuoteStatus(quote);
+  if (status === "convertito") return customer?.status === "attivo" ? "attivi" : "accettati";
+  return status === "da_preventivare" ? "in_coda" : "preventivati";
+}
+
+export function setQuoteBoardStage(store: StoreData, user: SessionUser, id: string, stage: QuoteBoardStage) {
+  const pending = store.pendingEnergyQuotes.find((quote) => quote.id === id);
+  if (!pending || isPersonalUser(user) || !Object.hasOwn(quoteBoardStageLabels, stage)) throw new Error("Pratica o stato non disponibile.");
+  pending.boardStage = stage;
+  if (pendingQuoteStatus(pending) !== "convertito") {
+    if (stage === "in_coda") pending.status = "da_preventivare";
+    if (stage === "preventivati" && pendingQuoteStatus(pending) !== "inviato_alla_fonte") pending.status = "preventivato";
+  }
+  pending.updatedAt = new Date().toISOString();
+}
+
+function driveFolderUrl(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const url = URL.canParse(trimmed) ? new URL(trimmed) : undefined;
+  if (!url || url.origin !== "https://drive.google.com" || !/^\/(?:drive\/(?:u\/\d+\/)?)?folders\/[\w-]+\/?$/.test(url.pathname)) {
+    throw new Error("Inserisci il link a una cartella di Google Drive.");
+  }
+  return url.href;
+}
+
 export function savePendingQuote(store: StoreData, user: SessionUser, input: PendingQuoteInput, id?: string) {
   if (!input.firstName.trim() || !input.lastName.trim()) throw new Error("Inserisci nome e cognome del cliente.");
   if (!["luce", "gas"].includes(input.commodity) || !["RES", "BUS"].includes(input.customerType)) {
@@ -32,6 +68,7 @@ export function savePendingQuote(store: StoreData, user: SessionUser, input: Pen
   }
   const sourceId = isPersonalUser(user) ? user.sourceId : input.sourceId;
   if (sourceId && !store.sources.some((source) => source.id === sourceId && source.active)) throw new Error("Seleziona una fonte attiva.");
+  const folderUrl = input.driveFolderUrl === undefined ? existing?.driveFolderUrl : driveFolderUrl(input.driveFolderUrl);
   const value = {
     firstName: input.firstName.trim(),
     lastName: input.lastName.trim(),
@@ -42,10 +79,12 @@ export function savePendingQuote(store: StoreData, user: SessionUser, input: Pen
     dueDate: input.dueDate || undefined,
     sourceId,
     attachments: input.attachments ?? existing?.attachments ?? [],
+    ...(folderUrl && { driveFolderUrl: folderUrl }),
     updatedAt: new Date().toISOString()
   };
   if (existing) {
     Object.assign(existing, value);
+    if (!folderUrl) delete existing.driveFolderUrl;
     return existing;
   }
   const quote: PendingEnergyQuote = {
@@ -66,6 +105,7 @@ export function setPendingQuoteStatus(store: StoreData, user: SessionUser, id: s
   if (pendingQuoteStatus(pending) === "convertito") throw new Error("Il preventivo è già collegato a un contratto.");
   if (status === "inviato_alla_fonte" && !store.sources.some((source) => source.id === pending.sourceId && source.active)) throw new Error("Assegna una fonte attiva prima di segnare il preventivo come inviato.");
   pending.status = status;
+  if (pending.boardStage === "in_coda" || pending.boardStage === "preventivati") delete pending.boardStage;
   pending.updatedAt = new Date().toISOString();
 }
 
@@ -76,7 +116,34 @@ export function completePendingQuote(store: StoreData, user: SessionUser, id: st
   const previousStatus = pendingQuoteStatus(pending);
   pending.completedQuoteId = saved.id;
   if (previousStatus === "da_preventivare") pending.status = "preventivato";
+  if (pending.boardStage === "in_coda") delete pending.boardStage;
+  saved.pendingQuoteId = pending.id;
   pending.updatedAt = new Date().toISOString();
+}
+
+export function recordSavedQuoteInBoard(store: StoreData, user: SessionUser, saved: EnergyQuote, pendingId?: string) {
+  if (pendingId) {
+    completePendingQuote(store, user, pendingId, saved.id);
+    return pendingId;
+  }
+
+  const pending: PendingEnergyQuote = {
+    id: `pending_${crypto.randomUUID()}`,
+    firstName: saved.customerFirstName.trim(),
+    lastName: saved.customerLastName.trim(),
+    phone: saved.customerPhone?.trim() || undefined,
+    commodity: saved.commodity,
+    customerType: saved.customerType,
+    sourceId: saved.sourceId,
+    createdBy: user.id,
+    createdAt: saved.createdAt,
+    updatedAt: saved.createdAt,
+    status: "preventivato",
+    completedQuoteId: saved.id
+  };
+  store.pendingEnergyQuotes.unshift(pending);
+  saved.pendingQuoteId = pending.id;
+  return pending.id;
 }
 
 export function convertPendingQuote(store: StoreData, user: SessionUser, id: string, podPdr: string) {
@@ -110,4 +177,5 @@ export function convertPendingQuote(store: StoreData, user: SessionUser, id: str
   pending.convertedAt = new Date().toISOString();
   pending.updatedAt = pending.convertedAt;
   pending.status = "convertito";
+  if (pending.boardStage !== "ko" && pending.boardStage !== "attivi") delete pending.boardStage;
 }

@@ -11,7 +11,7 @@ import { MarketPricesPanel } from "./market-prices-panel";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
-import { completePendingQuote } from "@/lib/pending-quotes";
+import { recordSavedQuoteInBoard } from "@/lib/pending-quotes";
 import {
   ArrowUpRight,
   BadgeEuro,
@@ -170,7 +170,7 @@ const navItems: Array<{
   adminOnly?: boolean;
   roles?: UserRole[];
 }> = [
-  { href: "/dashboard/", view: "dashboard", label: "Home", icon: <Home size={18} />, roles: ["admin", "frontline", "agent"] },
+  { href: "/dashboard/", view: "dashboard", label: "Home", icon: <Home size={18} /> },
   { href: "/customers/new/", view: "customers-new", label: "Pre-associa", icon: <FilePlus2 size={18} />, roles: ["admin", "operativo"] },
   { href: "/customers/", view: "customers", label: "Clienti", icon: <UsersRound size={18} />, roles: ["admin", "frontline", "agent", "operativo"] },
   {
@@ -1015,8 +1015,10 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
 
   return (
     <AppChrome user={sessionUser} view={view} flash={visibleFlash} onLogout={handleLogout} onNavigate={navigateToView} onAppSwitch={openOtherApp} switchNotice={switchNotice}>
-      {(view === "dashboard" || view === "preventivatore") && <MarketPricesPanel />}
-      {view === "dashboard" && (isPersonalUser(sessionUser)
+      {((view === "dashboard" && sessionUser.role !== "operativo") || view === "preventivatore") && <MarketPricesPanel />}
+      {view === "dashboard" && (sessionUser.role === "operativo"
+        ? <SavedQuotesView key="board" kanban store={store} user={sessionUser} mutateStore={mutateStore} />
+        : isPersonalUser(sessionUser)
         ? <CollaboratorDashboard store={store} user={sessionUser} />
         : <DashboardView store={store} user={sessionUser} mutateStore={mutateStore} />)}
       {view === "customers-new" && <NewCustomerView store={store} user={sessionUser} mutateStore={mutateStore} />}
@@ -1025,7 +1027,7 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
       {view === "offers" && <ManagedOffersView store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "call-calendar" && <EnergyCallCalendar store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "tickets" && <TicketsView store={store} user={sessionUser} mutateStore={mutateStore} initialCustomer={visibleCustomers(sessionUser, store).find((customer) => customer.id === ticketCustomerId)} onClearInitialCustomer={() => { setTicketCustomerId(undefined); window.history.replaceState(null, "", "/tickets/"); }} />}
-      {view === "saved-quotes" && <SavedQuotesView store={store} user={sessionUser} mutateStore={mutateStore} />}
+      {view === "saved-quotes" && <SavedQuotesView key="archive" store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "sources" && (
         <SourcesView
           store={store}
@@ -1162,6 +1164,7 @@ function AppChrome({
   view: StaticView;
 }) {
   const currentPage = navItems.find((item) => item.view === view);
+  const pageTitle = view === "dashboard" && user.role === "operativo" ? "Kanban pratiche" : currentPage?.label;
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -1189,7 +1192,8 @@ function AppChrome({
       </header>
       <AppNavigation
         primaryItems={["dashboard", "caricamenti", ...(user.role === "operativo" ? ["customers"] : []), "call-calendar", "saved-quotes", "preventivatore"].flatMap((target) =>
-          navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
+          navItems.filter((item) => item.view === target && canUseNavItem(user, item)).map((item) =>
+            target === "dashboard" && user.role === "operativo" ? { ...item, label: "Kanban" } : item))}
         menuItems={["offers", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
           navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
         activeHref={currentPage?.href}
@@ -1206,7 +1210,7 @@ function AppChrome({
           ))}
         </nav>
       )}
-      {currentPage && <h1 className="energy-page-title print-hidden">{currentPage.label}</h1>}
+      {pageTitle && <h1 className="energy-page-title print-hidden">{pageTitle}</h1>}
       {flash && <div className={`alert ${flash.type}`}>{flash.message}</div>}
       {switchNotice && <div className="alert" role="status">{switchNotice}</div>}
       {children}
@@ -3359,38 +3363,44 @@ function RulesView({ store, user, mutateStore }: ViewProps) {
   );
 }
 
-function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
+function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps & { kanban?: boolean }) {
   const [search, setSearch] = useState("");
   const [commodity, setCommodity] = useState("tutti");
   const [selected, setSelected] = useState<EnergyQuote>();
   const detailDialog = useRef<HTMLDialogElement>(null);
   const detailTitleId = useId();
   const [reopened, setReopened] = useState<EnergyQuote>();
-  const [preparing, setPreparing] = useState<PendingEnergyQuote>();
+  const [preparingId, setPreparingId] = useState<string>();
   useEffect(() => {
     const dialog = detailDialog.current;
     if (selected && dialog && !dialog.open) dialog.showModal();
   }, [selected]);
 
+  const preparing = store.pendingEnergyQuotes.find((quote) => quote.id === preparingId);
   const preparedQuote = preparing?.completedQuoteId ? store.energyQuotes.find((quote) => quote.id === preparing.completedQuoteId) : undefined;
+  const reopenedPending = reopened && store.pendingEnergyQuotes.find((quote) => quote.id === reopened.pendingQuoteId || quote.completedQuoteId === reopened.id);
   const quotes = store.energyQuotes.filter((quote) => (!isPersonalUser(user) || quote.createdBy === user.id)
     && (commodity === "tutti" || quote.commodity === commodity)
     && `${savedQuoteName(quote)} ${quote.customerFirstName} ${quote.customerLastName} ${quote.customerPhone ?? ""} ${quote.selectedOfferName} ${quote.sourceName ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => b.quoteDate.localeCompare(a.quoteDate) || b.createdAt.localeCompare(a.createdAt));
-  if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."} Il preventivo originale resta in archivio.</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={defaultEnergyQuoteInput(reopened.inputSnapshot as Partial<EnergyQuoteInput>)} /></>;
+  if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."} Il preventivo originale resta in archivio.</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={defaultEnergyQuoteInput(reopened.inputSnapshot as Partial<EnergyQuoteInput>)} revisionOf={reopenedPending?.id} /></>;
   if (preparing) return <>
     <section className="panel print-hidden">
-      <button className="secondary-button" type="button" onClick={() => setPreparing(undefined)}>Torna ai preventivi</button>
-      <h2>Preventivo da fare: {preparing.firstName} {preparing.lastName}</h2>
+      <button className="secondary-button" type="button" onClick={() => setPreparingId(undefined)}>{kanban ? "Torna al Kanban" : "Torna ai preventivi"}</button>
+      <h2>{`${preparing.firstName} ${preparing.lastName}`.trim() || "Cliente senza nome"}</h2>
       {preparing.notes && <p className="pending-quote-note-cell">{preparing.notes}</p>}
       <QuoteBillAttachments quote={preparing} />
-      <p>Il salvataggio collega il risultato alla richiesta e aggiorna le richieste da preventivare allo stato Preventivato.</p>
     </section>
     <PreventivatoreView key={preparing.id} store={store} user={user} mutateStore={mutateStore}
       pendingQuoteId={preparing.id}
       initialInput={{ ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
         phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
   </>;
+  function prepare(quote: PendingEnergyQuote) {
+    setPreparingId(quote.id);
+    window.scrollTo({ top: 0 });
+  }
+  if (kanban) return <PendingQuotesPanel store={store} user={user} mutateStore={mutateStore} onPrepare={prepare} kanban />;
   const archiveAgencyEstimate = selected && user.role === "admin" ? estimateAgencyQuoteCommission(
     store.managedOffers.find(offer => offer.code === selected.selectedOfferCode) ?? {
       code: selected.selectedOfferCode, commodity: selected.commodity,
@@ -3413,7 +3423,7 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
     {!selected.calculationSnapshot && <p className="muted-text">Preventivo storico: sono disponibili i valori salvati, senza il dettaglio completo della tariffa.</p>}
   </>;
   return <>
-    <PendingQuotesPanel store={store} user={user} mutateStore={mutateStore} onPrepare={setPreparing} />
+    {user.role !== "operativo" && <PendingQuotesPanel store={store} user={user} mutateStore={mutateStore} onPrepare={prepare} />}
     <section className="table-section operations-table print-hidden"><h2>Preventivi salvati ({quotes.length})</h2>
       <div className="operations-filters"><label>Cerca preventivo, cliente, telefono, fonte o offerta<input value={search} onChange={(event) => setSearch(event.target.value)} /></label><label>Fornitura<select value={commodity} onChange={(event) => setCommodity(event.target.value)}><option value="tutti">Tutte</option><option value="luce">Luce</option><option value="gas">Gas</option></select></label></div>
       <div className="table-wrap"><table><thead><tr><th>Data</th><th>Cliente</th><th>Telefono</th><th>Fonte</th><th>Fornitura</th><th>Offerta</th><th>Risparmio annuo</th><th>Azioni</th></tr></thead><tbody>
@@ -3454,10 +3464,15 @@ function SavedQuotesView({ store, user, mutateStore }: ViewProps) {
   </>;
 }
 
-function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuoteId }: ViewProps & { initialInput?: EnergyQuoteInput; pendingQuoteId?: string }) {
+function quoteCustomerIdentity(firstName: string, lastName: string, commodity: EnergyQuote["commodity"], sourceId?: string) {
+  return JSON.stringify([firstName.trim().toLowerCase(), lastName.trim().toLowerCase(), commodity, sourceId]);
+}
+
+function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuoteId, revisionOf }: ViewProps & { initialInput?: EnergyQuoteInput; pendingQuoteId?: string; revisionOf?: string }) {
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const lastSavedQuote = useRef<string>(undefined);
+  const lastSavedQuote = useRef<{ snapshot: string; identity: string; pendingId: string }>(undefined);
+  const originalRevision = useRef(revisionOf);
   const instructionsId = useId();
   const [quoteInput, setQuoteInput] = useState<EnergyQuoteInput>(() => ({
     ...(initialInput ?? createDefaultQuoteInput()),
@@ -3621,15 +3636,20 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
       createdBy: user.id
     };
     const snapshot = JSON.stringify(quote);
-    if (lastSavedQuote.current !== snapshot) {
+    if (lastSavedQuote.current?.snapshot !== snapshot) {
+      const identity = quoteCustomerIdentity(quote.customerFirstName, quote.customerLastName, quote.commodity, sourceId);
+      const initialIdentity = initialInput && quoteCustomerIdentity(initialInput.firstName, initialInput.lastName, initialInput.commodity, isPersonalUser(user) ? user.sourceId : initialInput.sourceId);
+      let linkedId = pendingQuoteId
+        ?? (lastSavedQuote.current?.identity === identity ? lastSavedQuote.current.pendingId : undefined)
+        ?? (initialIdentity === identity ? originalRevision.current : undefined);
       setSaving(true);
       try {
         const saved = await mutateStore((draft) => {
-          addEnergyQuoteToStore(draft, quote);
-          if (pendingQuoteId) completePendingQuote(draft, user, pendingQuoteId, draft.energyQuotes[0].id);
+          const archived = addEnergyQuoteToStore(draft, quote);
+          linkedId = recordSavedQuoteInBoard(draft, user, archived, linkedId);
         }, "Preventivo salvato.");
         if (!saved) return;
-        lastSavedQuote.current = snapshot;
+        if (linkedId) lastSavedQuote.current = { snapshot, identity, pendingId: linkedId };
       } finally {
         setSaving(false);
       }
@@ -3656,6 +3676,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     catalogModelRef.current = undefined;
     fixedModelRef.current = undefined;
     lastSavedQuote.current = undefined;
+    originalRevision.current = undefined;
   }
 
   return (
