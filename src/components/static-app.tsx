@@ -6,7 +6,6 @@ import { otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
 import { PendingQuotesPanel } from "./pending-quotes-panel";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
-import { QuoteInstructions } from "./quote-instructions";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
@@ -15,6 +14,7 @@ import {
   ArrowUpRight,
   BadgeEuro,
   BarChart3,
+  BriefcaseBusiness,
   Calculator,
   CalendarDays,
   ClipboardList,
@@ -26,6 +26,7 @@ import {
   FolderUp,
   Home,
   Info,
+  LockKeyhole,
   LogOut,
   MessageCircle,
   ReceiptText,
@@ -37,6 +38,7 @@ import {
   Upload,
   UserPlus,
   UsersRound,
+  TrendingUp,
   Zap
 } from "lucide-react";
 import {
@@ -1169,8 +1171,7 @@ function AppChrome({
     ? ["dashboard", "call-calendar", "customers", "saved-quotes", "preventivatore"]
     : ["dashboard", "caricamenti", "call-calendar", "saved-quotes", "preventivatore"];
   const availableItems = navItems.filter((item) => canUseNavItem(user, item));
-  const primaryItems = primaryViews.flatMap((target) => availableItems.filter((item) => item.view === target)
-    .map((item) => operativo && item.view === "dashboard" ? { ...item, label: "Home (Kanban)" } : item));
+  const primaryItems = primaryViews.flatMap((target) => availableItems.filter((item) => item.view === target));
   const menuItems = operativo ? availableItems.filter((item) => !primaryViews.includes(item.view))
     : ["offers", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
       availableItems.filter((item) => item.view === target));
@@ -3489,14 +3490,12 @@ type QuoteSave = { quote: EnergyQuoteDraft; snapshot: string; identity: string; 
 type QuoteSavePrompt = QuoteSave & { matches: EnergyQuote[] };
 
 function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuoteId, revisionOf }: ViewProps & { initialInput?: EnergyQuoteInput; pendingQuoteId?: string; revisionOf?: string }) {
-  const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savePrompt, setSavePrompt] = useState<QuoteSavePrompt>();
   const saveDialog = useRef<HTMLDialogElement>(null);
   const saveDialogTitleId = useId();
   const lastSavedQuote = useRef<{ snapshot: string; identity: string; pendingId: string }>(undefined);
   const originalRevision = useRef(revisionOf);
-  const instructionsId = useId();
   useEffect(() => {
     if (savePrompt && !saveDialog.current?.open) saveDialog.current?.showModal();
   }, [savePrompt]);
@@ -3757,71 +3756,57 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
         </form>
       </dialog>}
       {saving && <p className="muted-text print-hidden" role="status">Salvataggio preventivo…</p>}
-      <section className="quote-workbench" inert={saving}>
-        <div className="quote-workbench-header quote-header-with-help">
-          <div>
-            <h2>Confronto offerte {quoteInput.commodity === "luce" ? "luce" : "gas"}</h2>
-          </div>
-          <button className="secondary-button quote-instructions-toggle print-hidden" type="button"
-            aria-expanded={instructionsOpen} aria-controls={instructionsId}
-            onClick={() => setInstructionsOpen(open => !open)}>
-            <Info size={16} aria-hidden="true" /> Istruzioni
-          </button>
-        </div>
-
-        <div className="quote-command-bar">
+      <section className="quote-workbench" inert={saving} aria-label="Confronto offerte">
+        <div className="quote-command-bar print-hidden" role="group" aria-label="Opzioni preventivo">
           <div className="quote-segment-group" role="group" aria-label="Tipologia fornitura">
             <button
-              className={quoteInput.commodity === "luce" ? "active" : ""}
               type="button"
               aria-pressed={quoteInput.commodity === "luce"}
               onClick={() => updateQuote("commodity", "luce")}
             >
-              <Zap size={16} />
+              <Zap size={16} aria-hidden="true" />
               Luce
             </button>
             <button
-              className={quoteInput.commodity === "gas" ? "active gas" : "gas"}
+              className="gas"
               type="button"
               aria-pressed={quoteInput.commodity === "gas"}
               onClick={() => updateQuote("commodity", "gas")}
             >
-              <Flame size={16} />
+              <Flame size={16} aria-hidden="true" />
               Gas
             </button>
           </div>
 
-          <div className="quote-segment-group compact" role="group" aria-label="Tipo cliente">
+          <div className="quote-segment-group" role="group" aria-label="Tipo cliente">
             <button
-              className={quoteInput.customerType === "RES" ? "active" : ""}
               type="button"
               aria-pressed={quoteInput.customerType === "RES"}
               onClick={() => updateQuote("customerType", "RES")}
             >
-              Residenziale
+              <Home size={16} aria-hidden="true" /> Residenziale
             </button>
             <button
-              className={quoteInput.customerType === "BUS" ? "active" : ""}
               type="button"
               aria-pressed={quoteInput.customerType === "BUS"}
               onClick={() => updateQuote("customerType", "BUS")}
             >
-              Business
+              <BriefcaseBusiness size={16} aria-hidden="true" /> Business
             </button>
           </div>
 
+          <div className="quote-segment-group quote-price-mode" role="group" aria-label="Tipo di prezzo dell’offerta">
+            <button type="button" aria-pressed={isFixedCatalog} onClick={() => selectCalculationModel("catalog_fixed")}>
+              <LockKeyhole size={16} aria-hidden="true" /> Fisso
+            </button>
+            <button type="button" aria-pressed={!isFixedExcel && !isFixedCatalog} onClick={() => selectCalculationModel("catalog")}>
+              <TrendingUp size={16} aria-hidden="true" /> Variabile
+            </button>
+            {initialInput?.calculationModel === "fixed_excel" && <button type="button" aria-pressed={isFixedExcel} onClick={() => selectCalculationModel("fixed_excel")}>
+              <LockKeyhole size={16} aria-hidden="true" /> Fisso Excel storico
+            </button>}
+          </div>
         </div>
-
-        <div className="quote-mode-selector print-hidden" role="group" aria-label="Tipo di prezzo dell’offerta">
-          <strong className="quote-mode-label">Tipo di prezzo dell’offerta</strong>
-          <button className={`secondary-button ${!isFixedExcel && !isFixedCatalog ? "active" : ""}`} type="button" aria-pressed={!isFixedExcel && !isFixedCatalog} onClick={() => selectCalculationModel("catalog")}>{quoteInput.calculationModel === undefined && initialInput ? "Catalogo attuale" : "Variabile"}</button>
-          <button className={`secondary-button ${isFixedCatalog ? "active" : ""}`} type="button" aria-pressed={isFixedCatalog} onClick={() => selectCalculationModel("catalog_fixed")}>Fisso</button>
-          {initialInput?.calculationModel === "fixed_excel" && <button className={`secondary-button ${isFixedExcel ? "active" : ""}`} type="button" aria-pressed={isFixedExcel} onClick={() => selectCalculationModel("fixed_excel")}>Fisso Excel storico</button>}
-        </div>
-        {isFixedCatalog && <p className="muted-text">Confronta la bolletta attuale con le offerte fisse attive del catalogo. {currentFixedBands
-          ? "Il costo attuale usa i prezzi fissi F1/F2/F3 e i consumi inseriti."
-          : "Inserisci prezzo medio quota consumi, PCV e consumi della bolletta."} Gli indici del periodo restano costanti nella stima annua.</p>}
-        {instructionsOpen && <QuoteInstructions id={instructionsId} commodity={quoteInput.commodity} legacy={isFixedExcel} />}
 
         <div className="quote-workbench-grid">
           <div className="quote-sheet">

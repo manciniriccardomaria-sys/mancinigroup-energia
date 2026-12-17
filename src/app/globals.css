@@ -1630,57 +1630,21 @@ td small {
   margin-bottom: 20px;
 }
 
-.quote-workbench-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  align-items: end;
-  padding: 22px 24px;
-  border: 1px solid #cfe0dc;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #ffffff 0%, #f4fbf8 100%);
-  box-shadow: var(--soft-shadow);
-}
-
-.quote-workbench-header h2,
 .quote-summary-card h2 {
   margin: 0;
 }
 
-.quote-header-result {
-  min-width: 232px;
-  display: grid;
-  gap: 4px;
-  justify-items: end;
-  padding: 14px 18px;
-  border-radius: 8px;
-  background: #0f6249;
-  color: #fff;
-}
-
-.quote-header-result.negative {
-  background: #9a4b00;
-}
-
-.quote-header-result span {
-  font-size: 0.78rem;
-  font-weight: 850;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.quote-header-result strong {
-  font-size: 1.72rem;
-  line-height: 1;
-}
-
 .quote-command-bar {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  justify-content: start;
-  gap: 12px;
-  align-items: end;
-  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b7c5d5 transparent;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #ffffff;
@@ -1688,44 +1652,45 @@ td small {
 }
 
 .quote-segment-group {
-  display: inline-grid;
-  grid-auto-flow: column;
-  gap: 5px;
-  padding: 4px;
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid #d7e4e1;
   border-radius: 8px;
   background: #eef5f2;
 }
 
-.quote-segment-group.compact {
-  min-width: 150px;
-}
-
 .quote-segment-group button {
-  min-height: 42px;
+  min-height: 34px;
   border: 0;
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 15px;
+  gap: 5px;
+  padding: 0 9px;
   background: transparent;
   color: #63737f;
-  font-weight: 900;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.quote-segment-group button.active {
+.quote-segment-group button:hover { color: #174e43; background: #e2eee8; }
+
+.quote-segment-group button[aria-pressed="true"] {
   background: #127957;
   color: #fff;
-  box-shadow: 0 10px 20px rgba(18, 121, 87, 0.18);
 }
 
-.quote-segment-group button.gas.active {
+.quote-segment-group button.gas[aria-pressed="true"] {
   background: #a76000;
-  box-shadow: 0 10px 20px rgba(167, 96, 0, 0.18);
 }
+
+.quote-price-mode { border-color: #d7e2f1; background: #eef4fa; }
+.quote-price-mode button:hover { color: #003781; background: #e2edf9; }
+.quote-price-mode button[aria-pressed="true"] { background: #234fa3; color: #fff; }
 
 .quote-offer-select {
   display: grid;
@@ -2401,7 +2366,6 @@ td small {
   .upload-dock,
   .histogram-grid,
   .market-entry-grid,
-  .quote-command-bar,
   .quote-workbench-grid,
   .upload-form-grid,
   .trend-filter-stack {
@@ -2414,15 +2378,6 @@ td small {
 
   .quote-summary-card {
     position: static;
-  }
-
-  .quote-workbench-header {
-    grid-template-columns: 1fr;
-  }
-
-  .quote-header-result {
-    width: 100%;
-    justify-items: start;
   }
 
   .quote-line-grid.five,
@@ -2461,7 +2416,6 @@ td small {
   .market-entry-grid,
   .upload-form-grid,
   .quote-actions,
-  .quote-command-bar,
   .quote-fasce-grid,
   .quote-fasce-grid.refined,
   .quote-line-grid.five,
@@ -2475,21 +2429,11 @@ td small {
     grid-template-columns: 1fr;
   }
 
-  .quote-workbench-header,
   .quote-sheet-title,
   .quote-band,
   .quote-summary-card {
     padding-left: 14px;
     padding-right: 14px;
-  }
-
-  .quote-segment-group {
-    width: 100%;
-  }
-
-  .quote-segment-group button {
-    width: 100%;
-    padding: 0 10px;
   }
 
   .quote-comparison-cell {
@@ -3351,36 +3295,6 @@ td small {
 .offer-status-group + .offer-status-group { border-top: 1px solid var(--line); }
 .operations-table .offer-code { display: block; margin-top: 4px; }
 
-.quote-mode-selector { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
-.quote-mode-label { flex-basis: 100%; }
-.quote-mode-selector .active { background: #234fa3; border-color: #234fa3; color: #fff; }
-
-.quote-header-with-help {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding-block: 14px;
-}
-.quote-instructions-toggle { display: inline-flex; align-items: center; gap: 8px; width: fit-content; }
-.quote-instructions-toggle[aria-expanded="true"] { background: #234fa3; border-color: #234fa3; color: #fff; }
-.quote-instructions { min-width: 0; padding: 20px 24px; border: 1px solid #cfdbef; border-radius: 8px; background: #f4f7fc; color: #243b55; }
-.quote-instructions h3 { margin: 0 0 16px; font-size: 1.1rem; }
-.quote-instructions h4 { margin: 16px 0 8px; font-size: .95rem; }
-.quote-instructions p { margin: 8px 0; font-size: .9rem; line-height: 1.55; }
-.quote-instructions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.quote-instructions-grid h4 { margin-top: 0; }
-.quote-instructions-table-wrap { max-width: 100%; overflow-x: auto; }
-.quote-instructions table { width: 100%; border-collapse: collapse; background: #fff; font-size: .88rem; }
-.quote-instructions th, .quote-instructions td { padding: 10px 12px; border: 1px solid #dbe4ef; text-align: left; white-space: normal; vertical-align: top; line-height: 1.45; }
-.quote-instructions th { background: #e9eff9; color: #243b55; }
-@media (max-width: 680px) {
-  .quote-instructions-grid { grid-template-columns: minmax(0, 1fr); }
-  .quote-instructions { padding: 16px; }
-  .quote-instructions-grid { gap: 16px; }
-}
-
 .market-prices-panel { margin-bottom: 16px; }
 .market-prices-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .market-price-card { min-width: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #f4f9f7; }
@@ -3493,7 +3407,7 @@ td small {
   }
 
   .app-shell :is(.energy-call-card-heading, .energy-call-month, .energy-call-filters,
-    .market-price-title, .quote-band-consumptions, .quote-instructions) h3,
+    .market-price-title, .quote-band-consumptions) h3,
   .app-shell .offer-status-group > h3 {
     font-size: var(--item-title-size);
     font-weight: 745;
@@ -3503,7 +3417,6 @@ td small {
 
   .application-navigation :is(.nav-button, .hamburger-link),
   .workspace-links a,
-  .quote-mode-selector > button,
   .quote-segment-group > button {
     font-size: var(--tab-size);
     font-weight: 700;
@@ -3512,7 +3425,6 @@ td small {
 
   .application-navigation :is(.nav-button, .hamburger-link):focus-visible,
   .workspace-links a:focus-visible,
-  .quote-mode-selector > button:focus-visible,
   .quote-segment-group > button:focus-visible {
     outline: 2px solid #377bcc;
     outline-offset: 3px;
@@ -3523,6 +3435,9 @@ td small {
   .commission-monthly-table td {
     font-variant-numeric: tabular-nums;
   }
+
+  .quote-command-bar .quote-segment-group > button { font-size: .82rem; }
+  .quote-command-bar .quote-segment-group > button:focus-visible { outline-offset: -2px; }
 
   .application-navigation.application-navigation-compact {
     width: fit-content;
