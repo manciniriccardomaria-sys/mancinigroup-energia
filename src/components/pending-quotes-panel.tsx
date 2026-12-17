@@ -2,10 +2,10 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { ArrowLeftRight, Calculator, ClipboardList, Flame, FolderOpen, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Zap } from "lucide-react";
+import { ArrowLeftRight, Calculator, ClipboardList, Flame, FolderOpen, Paperclip, Pencil, Plus, Search, Zap } from "lucide-react";
 import { formatDate, normalizePodPdr } from "@/lib/normalize";
 import type { ManagedOffer } from "@/lib/offers";
-import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, setQuoteBoardTrashed, visiblePendingQuotes } from "@/lib/pending-quotes";
+import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, visiblePendingQuotes } from "@/lib/pending-quotes";
 import { deleteQuoteBill, MAX_BILL_FILES, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
 import { activeSourcesForUser, isPersonalUser } from "@/lib/view-model";
 import type { EnergyQuote, PendingEnergyQuote, PendingQuoteStatus, QuoteBillAttachment, QuoteBoardStage, SessionUser, StoreData } from "@/lib/types";
@@ -49,7 +49,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
   const [error, setError] = useState("");
   const [converting, setConverting] = useState<PendingEnergyQuote>();
   const [podPdr, setPodPdr] = useState("");
-  const requests = visiblePendingQuotes(store, user).filter((quote) => kanban || !quote.trashedAt);
+  const requests = visiblePendingQuotes(store, user).filter((quote) => !quote.trashedAt);
   const filtered = requests.filter((quote) => (statusFilter === "tutti" || pendingQuoteStatus(quote) === statusFilter)
     && `${quote.firstName} ${quote.lastName} ${quote.phone ?? ""} ${quote.notes ?? ""} ${quote.podPdr ?? ""} ${store.sources.find((source) => source.id === quote.sourceId)?.name ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || b.createdAt.localeCompare(a.createdAt));
@@ -129,33 +129,19 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
     finally { setSaving(false); }
   }
 
-  async function setCardTrashed(quote: PendingEnergyQuote, trashed: boolean) {
-    setSaving(true); setError("");
-    try {
-      await mutateStore((draft) => setQuoteBoardTrashed(draft, user, quote.id, trashed),
-        trashed ? "Pratica spostata nel cestino." : "Pratica ripristinata.");
-    } finally { setSaving(false); }
-  }
-
   const cardsByStage = new Map(boardStages.map((stage) => [stage, [] as PendingEnergyQuote[]]));
-  const trashedCards: PendingEnergyQuote[] = [];
   const archivedById = new Map(kanban ? store.energyQuotes.map((quote) => [quote.id, quote]) : []);
   const offersByCode = new Map(kanban ? store.managedOffers.map((offer) => [offer.code, offer]) : []);
   if (kanban) {
     const customersById = new Map(store.customers.map((customer) => [customer.id, customer]));
     for (const quote of filtered) {
-      if (quote.trashedAt) {
-        trashedCards.push(quote);
-        continue;
-      }
       const customer = quote.convertedCustomerId ? customersById.get(quote.convertedCustomerId) : undefined;
       cardsByStage.get(quoteBoardStage(quote, customer))?.push(quote);
     }
-    trashedCards.sort((a, b) => (b.trashedAt ?? "").localeCompare(a.trashedAt ?? ""));
   }
 
-  function renderCards(stage: QuoteBoardStage | "cestino") {
-    const cards = stage === "cestino" ? trashedCards : cardsByStage.get(stage) ?? [];
+  function renderCards(stage: QuoteBoardStage) {
+    const cards = cardsByStage.get(stage) ?? [];
     if (!cards.length) return <p className="quote-board-empty">Nessuna pratica</p>;
     return <ul className="quote-board-cards">
       {cards.map((quote) => {
@@ -167,27 +153,19 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         const CommodityIcon = quote.commodity === "luce" ? Zap : Flame;
         const editLabel = `${saved ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`;
         const moveLabel = `Sposta pratica di ${name}`;
-        const trashed = stage === "cestino";
-        const trashLabel = trashed ? `Ripristina pratica di ${name}` : `Sposta nel cestino la pratica di ${name}`;
         return <li className="quote-board-card" key={quote.id}>
           <div className="quote-board-card-header">
             <h3>{name}</h3>
             <div className="quote-board-actions">
-              {!trashed && <>
-                <button className="icon-button quote-board-icon" type="button" disabled={saving} title={editLabel} aria-label={editLabel} onClick={() => onPrepare(quote)}>
-                  <Pencil size={14} aria-hidden="true" />
-                </button>
-                <div className="icon-button quote-board-icon quote-board-move" title={moveLabel}>
-                  <ArrowLeftRight size={14} aria-hidden="true" />
-                  <select aria-label={moveLabel} value={stage} disabled={saving} onChange={(event) => void moveCard(quote, event.target.value as QuoteBoardStage)}>
-                    {boardStages.map((option) => <option key={option} value={option}>{quoteBoardStageLabels[option]}</option>)}
-                  </select>
-                </div>
-              </>}
-              <button className={`icon-button quote-board-icon${trashed ? "" : " quote-board-trash-action"}`} type="button" disabled={saving}
-                title={trashLabel} aria-label={trashLabel} onClick={() => void setCardTrashed(quote, !trashed)}>
-                {trashed ? <RotateCcw size={14} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
+              <button className="icon-button quote-board-icon" type="button" disabled={saving} title={editLabel} aria-label={editLabel} onClick={() => onPrepare(quote)}>
+                <Pencil size={14} aria-hidden="true" />
               </button>
+              <div className="icon-button quote-board-icon quote-board-move" title={moveLabel}>
+                <ArrowLeftRight size={14} aria-hidden="true" />
+                <select aria-label={moveLabel} value={stage} disabled={saving} onChange={(event) => void moveCard(quote, event.target.value as QuoteBoardStage)}>
+                  {boardStages.map((option) => <option key={option} value={option}>{quoteBoardStageLabels[option]}</option>)}
+                </select>
+              </div>
             </div>
           </div>
           <div className="quote-board-meta">
@@ -280,10 +258,6 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         <details className="quote-board-drawer quote-board-ko">
           <summary>KO <span>{cardsByStage.get("ko")?.length}</span></summary>
           {renderCards("ko")}
-        </details>
-        <details className="quote-board-drawer quote-board-trash">
-          <summary>Cestino <span>{trashedCards.length}</span></summary>
-          {renderCards("cestino")}
         </details>
       </> : <>
       <div className="operations-filters">

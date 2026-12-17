@@ -516,7 +516,6 @@ textarea:focus {
 .quote-board-actions { display: flex; flex: none; gap: 3px; }
 .quote-board-icon { width: 29px; height: 29px; padding: 0; }
 .quote-board-icon:focus-within { outline: 2px solid #377bcc; outline-offset: 1px; }
-.quote-board-trash-action:enabled:hover { color: #a12222; border-color: #e7bcbc; background: #fff4f4; }
 .quote-board-move { position: relative; }
 .quote-board-move select { position: absolute; inset: 0; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 .quote-board-move:has(select:disabled) { opacity: .5; }
