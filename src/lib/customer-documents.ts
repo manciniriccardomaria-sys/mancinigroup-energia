@@ -15,12 +15,22 @@ export const customerDocumentSlots = {
 } as const;
 
 export type CustomerDocumentSlot = keyof typeof customerDocumentSlots;
+export const propertyTitleLabels = {
+  ownership: "Proprietà/Usufrutto",
+  rental: "Locazione/Affitto",
+  other: "Detenzione ad altro titolo (da specificare)"
+} as const;
+
+export type PropertyTitle = keyof typeof propertyTitleLabels;
+
 export type CustomerDocuments = {
   email?: string;
   phone?: string;
   iban?: string;
   supplyAddress?: string;
   postalPayment?: boolean;
+  propertyTitle?: PropertyTitle | "";
+  propertyTitleDetail?: string;
   files?: Partial<Record<CustomerDocumentSlot, QuoteBillAttachment>>;
 };
 
@@ -84,7 +94,7 @@ export async function readCustomerDocuments(id: string, fromServer = false): Pro
 export async function updateCustomerFolders(updates: { id: string; previous: CustomerDocuments; changes: CustomerDocuments }[]) {
   function apply(current: CustomerDocuments, previous: CustomerDocuments, changes: CustomerDocuments): CustomerDocuments {
     const next = { ...current, files: { ...current.files } };
-    for (const key of ["email", "phone", "iban", "supplyAddress", "postalPayment"] as const) {
+    for (const key of ["email", "phone", "iban", "supplyAddress", "postalPayment", "propertyTitle", "propertyTitleDetail"] as const) {
       if (changes[key] === undefined) continue;
       if (previous[key] !== current[key]) throw new Error("I dati cliente sono stati aggiornati in un’altra sessione.");
       Object.assign(next, { [key]: changes[key] });

@@ -57,6 +57,13 @@ export function cteZonesForOffer(code?: string) {
   ) ?? [];
 }
 
+export function savedQuoteCteZone(quote: Pick<EnergyQuote, "selectedOfferCode" | "cteAttachment">) {
+  const attachment = quote.cteAttachment;
+  if (!attachment) return undefined;
+  return archive.find((document) => document.code === quote.selectedOfferCode &&
+    document.provider === attachment.provider && document.file === attachment.file)?.zoneCode;
+}
+
 export function findQuoteCte(quote: CteQuote, tariff?: OfferCatalogItem, supplyZone = quote.inputSnapshot?.cteZone): QuoteCteAttachment | undefined {
   const versions = archive.filter((document) => document.code === quote.selectedOfferCode &&
     (!document.zoneCode || document.zoneCode === supplyZone));
