@@ -9,7 +9,9 @@ type PendingQuoteInput = Pick<PendingEnergyQuote, "firstName" | "lastName" | "ph
 export const quoteBoardStageLabels: Record<QuoteBoardStage, string> = {
   in_coda: "In coda",
   preventivati: "Preventivati",
-  accettati: "Accettati in corso",
+  accettati: "Accettati da firmare",
+  firmati: "Firmati da caricare",
+  caricati: "Caricati",
   attivi: "Attivi",
   ko: "KO"
 };
@@ -230,5 +232,7 @@ export function convertPendingQuote(store: StoreData, user: SessionUser, id: str
   pending.convertedAt = new Date().toISOString();
   pending.updatedAt = pending.convertedAt;
   pending.status = "convertito";
-  if (pending.boardStage !== "ko" && pending.boardStage !== "attivi") delete pending.boardStage;
+  if (pending.boardStage === "in_coda" || pending.boardStage === "preventivati" || pending.boardStage === "accettati") {
+    delete pending.boardStage;
+  }
 }

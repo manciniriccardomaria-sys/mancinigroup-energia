@@ -151,7 +151,7 @@ export type EnergyQuote = {
 export type EnergyQuoteDraft = Omit<EnergyQuote, "id" | "createdAt" | "updatedAt" | "pendingQuoteId">;
 
 export type PendingQuoteStatus = "da_preventivare" | "preventivato" | "inviato_alla_fonte" | "convertito";
-export type QuoteBoardStage = "in_coda" | "preventivati" | "accettati" | "attivi" | "ko";
+export type QuoteBoardStage = "in_coda" | "preventivati" | "accettati" | "firmati" | "caricati" | "attivi" | "ko";
 
 export type QuoteBillAttachment = {
   id: string;

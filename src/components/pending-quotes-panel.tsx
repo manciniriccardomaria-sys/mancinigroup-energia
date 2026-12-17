@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { ArrowLeftRight, Calculator, ClipboardList, Flame, FolderOpen, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Zap } from "lucide-react";
 import { formatDate, normalizePodPdr } from "@/lib/normalize";
@@ -22,6 +22,7 @@ type Props = {
 };
 
 const boardStages = Object.keys(quoteBoardStageLabels) as QuoteBoardStage[];
+const boardColumns = ["preventivati", "accettati", "firmati", "caricati"] as const satisfies readonly QuoteBoardStage[];
 
 const supplierLogos = {
   ALPERIA: { name: "Alperia", src: "/supplier-logos/alperia.png", width: 173, height: 58 },
@@ -40,6 +41,7 @@ function offerSupplier(quote: EnergyQuote, offer?: ManagedOffer) {
 
 export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban = false, requestToEdit, onCloseRequest }: Props) {
   const [editing, setEditing] = useState<PendingEnergyQuote | "new">();
+  const queueDrawer = useRef<HTMLDetailsElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<PendingQuoteStatus | "tutti">("tutti");
@@ -95,7 +97,10 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         driveFolderUrl: data.get("driveFolderUrl")?.toString(),
         attachments: [...(current?.attachments ?? []), ...uploaded]
       }, current?.id), current ? "Richiesta aggiornata." : "Richiesta inserita in coda.");
-      if (saved) closeForm();
+      if (saved) {
+        if (!current && queueDrawer.current) queueDrawer.current.open = true;
+        closeForm();
+      }
       else await Promise.allSettled(uploaded.map(deleteQuoteBill));
     } catch (problem) {
       await Promise.allSettled(uploaded.map(deleteQuoteBill));
@@ -117,7 +122,10 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
 
   async function moveCard(quote: PendingEnergyQuote, stage: QuoteBoardStage) {
     setSaving(true); setError("");
-    try { await mutateStore((draft) => setQuoteBoardStage(draft, user, quote.id, stage), `Pratica spostata in ${quoteBoardStageLabels[stage]}.`); }
+    try {
+      const saved = await mutateStore((draft) => setQuoteBoardStage(draft, user, quote.id, stage), `Pratica spostata in ${quoteBoardStageLabels[stage]}.`);
+      if (saved && stage === "in_coda" && queueDrawer.current) queueDrawer.current.open = true;
+    }
     finally { setSaving(false); }
   }
 
@@ -217,7 +225,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
           <h2 id="pending-quotes-title">Preventivi da gestire ({requests.length})</h2>
           <p className="muted-text">Carica le bollette e segui il preventivo fino alla conversione.</p>
         </div>}
-        <button className="primary-button" disabled={saving} type="button" onClick={() => edit("new")}><Plus size={18} aria-hidden="true" /> {kanban ? "Aggiungi in coda" : "Aggiungi preventivo da fare"}</button>
+        <button className="primary-button" disabled={saving} type="button" onClick={() => edit("new")}><Plus size={18} aria-hidden="true" /> {kanban ? "Nuova pratica" : "Aggiungi preventivo da fare"}</button>
       </div>}
       {error && <p role="alert">{error}</p>}
       {(editing || requestToEdit) && <form className="pending-quote-form" key={current?.id ?? "new"} onSubmit={submit}>
@@ -255,17 +263,25 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         <div className="operations-actions"><button className="primary-button" disabled={saving || Boolean(differentSource) || !converting.sourceId} type="submit">{saving ? "Conversione…" : "Conferma conversione"}</button><button className="secondary-button" disabled={saving} type="button" onClick={() => setConverting(undefined)}>Annulla</button></div>
       </form>}
       {!requestToEdit && (kanban ? <>
+        <details ref={queueDrawer} className="quote-board-drawer quote-board-queue" data-stage="in_coda">
+          <summary>{quoteBoardStageLabels.in_coda} <span>{cardsByStage.get("in_coda")?.length}</span></summary>
+          {renderCards("in_coda")}
+        </details>
         <div className="quote-board">
-          {boardStages.filter((stage) => stage !== "ko").map((stage) => <section key={stage} className="quote-board-column" data-stage={stage} aria-labelledby={`quote-board-${stage}`}>
+          {boardColumns.map((stage) => <section key={stage} className="quote-board-column" data-stage={stage} aria-labelledby={`quote-board-${stage}`}>
             <h2 id={`quote-board-${stage}`}>{quoteBoardStageLabels[stage]} <span>{cardsByStage.get(stage)?.length}</span></h2>
             {renderCards(stage)}
           </section>)}
         </div>
-        <details className="quote-board-ko">
+        <details className="quote-board-drawer quote-board-active" data-stage="attivi" open>
+          <summary>{quoteBoardStageLabels.attivi} <span>{cardsByStage.get("attivi")?.length}</span></summary>
+          {renderCards("attivi")}
+        </details>
+        <details className="quote-board-drawer quote-board-ko">
           <summary>KO <span>{cardsByStage.get("ko")?.length}</span></summary>
           {renderCards("ko")}
         </details>
-        <details className="quote-board-trash">
+        <details className="quote-board-drawer quote-board-trash">
           <summary>Cestino <span>{trashedCards.length}</span></summary>
           {renderCards("cestino")}
         </details>

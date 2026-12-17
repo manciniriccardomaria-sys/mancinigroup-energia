@@ -163,4 +163,9 @@ replaceSavedQuoteInBoard(storedTrash, operator, quoteInput, updated, separateReq
 assert.equal(separateRequest.completedQuoteId, match.id);
 assert.equal(storedTrash.energyQuotes.find((quote) => quote.id === match.id).pendingQuoteId, restored.id);
 assert.equal(quoteBoardStage(separateRequest), "preventivati");
+setQuoteBoardStage(storedTrash, operator, separateRequest.id, "firmati");
+assert.equal(quoteBoardStage(separateRequest), "firmati");
+setQuoteBoardStage(storedTrash, operator, separateRequest.id, "caricati");
+const reloadedBoard = normalizeStore(JSON.parse(JSON.stringify(cloneStore(storedTrash))));
+assert.equal(quoteBoardStage(reloadedBoard.pendingEnergyQuotes.find((quote) => quote.id === separateRequest.id)), "caricati");
 console.log("Pending quote checks passed: attachments, legacy statuses, ownership, workflow, POD/PDR validation, conversion, duplicate protection and future loading matches.");

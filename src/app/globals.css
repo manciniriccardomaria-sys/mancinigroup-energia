@@ -476,15 +476,15 @@ textarea:focus {
   align-items: start;
   gap: 8px;
 }
-.quote-board-column, .quote-board-ko, .quote-board-trash {
+.quote-board-column, .quote-board-drawer {
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #f8fafc;
 }
-.quote-board-column[data-stage="attivi"] { background: var(--surface-soft); }
-.app-shell .quote-board-column h2, :is(.quote-board-ko, .quote-board-trash) > summary {
+.quote-board-active { background: var(--surface-soft); }
+.app-shell .quote-board-column h2, .quote-board-drawer > summary {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -494,7 +494,7 @@ textarea:focus {
   font-weight: 700;
   line-height: 1.3;
 }
-.quote-board-column h2 span, :is(.quote-board-ko, .quote-board-trash) > summary span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.quote-board-column h2 span, .quote-board-drawer > summary span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .quote-board-cards { display: grid; gap: 5px; margin: 7px 0 0; padding: 0; list-style: none; }
 .quote-board-card {
   display: grid;
@@ -525,10 +525,11 @@ textarea:focus {
 .quote-board-attachments .quote-bill-list { min-width: 0; margin-top: 4px; }
 .quote-board-attachments .quote-bill-list button { min-height: 30px; padding: 4px 6px; font-size: .75rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-:is(.quote-board-ko, .quote-board-trash) { margin-top: 8px; }
-:is(.quote-board-ko, .quote-board-trash) > summary { display: list-item; cursor: pointer; }
-:is(.quote-board-ko, .quote-board-trash) > summary span { margin-left: 6px; }
-:is(.quote-board-ko, .quote-board-trash) .quote-board-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.quote-board-drawer { margin-top: 8px; }
+.quote-board-queue { margin: 0 0 8px; }
+.quote-board-drawer > summary { display: list-item; cursor: pointer; }
+.quote-board-drawer > summary span { margin-left: 6px; }
+.quote-board-drawer .quote-board-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .panel.quote-board-editor-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
 .quote-board-request .pending-quote-form { margin: 0 0 10px; }
 
