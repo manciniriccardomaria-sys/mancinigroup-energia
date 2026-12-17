@@ -7,7 +7,7 @@ require.extensions[".ts"] = (module, filename) => {
   }).outputText, filename);
 };
 const { normalizeStore, cloneStore, addEnergyQuoteToStore, importLoadingRecordsToStore } = require("../src/lib/client-store.ts");
-const { savePendingQuote, visiblePendingQuotes, completePendingQuote, pendingQuoteStatus, setPendingQuoteStatus, convertPendingQuote, quoteBoardStage, recordSavedQuoteInBoard, setQuoteBoardStage, setQuoteBoardTrashed } = require("../src/lib/pending-quotes.ts");
+const { savePendingQuote, visiblePendingQuotes, completePendingQuote, pendingQuoteStatus, setPendingQuoteStatus, convertPendingQuote, quoteBoardStage, recordSavedQuoteInBoard, setQuoteBoardStage, setQuoteBoardTrashed, matchingSavedQuotes, replaceSavedQuoteInBoard } = require("../src/lib/pending-quotes.ts");
 const { normalizePodPdr } = require("../src/lib/normalize.ts");
 const admin = { id: "admin", role: "admin" };
 const agent = { id: "agent", role: "agent", sourceId: "source-agent" };
@@ -136,4 +136,31 @@ assert.equal(restored.trashedAt, undefined);
 assert.equal(quoteBoardStage(restored), "accettati");
 assert.equal(restored.completedQuoteId, revised.id);
 assert.deepEqual(restored.attachments, [bill]);
+const quoteInput = {
+  customerFirstName: "Ada ", customerLastName: "  Verdi", commodity: "gas", customerType: "RES",
+  selectedOfferName: "Offerta aggiornata", sourceId: agent.sourceId, inputSnapshot: {}, createdBy: operator.id
+};
+assert.deepEqual(matchingSavedQuotes(storedTrash, operator, { ...quoteInput, commodity: "luce" }), []);
+assert.deepEqual(matchingSavedQuotes(storedTrash, operator, { ...quoteInput, customerType: "BUS" }), []);
+assert.deepEqual(matchingSavedQuotes(storedTrash, operator, { ...quoteInput, sourceId: other.sourceId }), []);
+assert.deepEqual(matchingSavedQuotes(storedTrash, other, quoteInput), []);
+const match = matchingSavedQuotes(storedTrash, operator, quoteInput).find((quote) => quote.id === revised.id);
+assert.ok(match);
+const originalCount = storedTrash.energyQuotes.length;
+const restoredId = replaceSavedQuoteInBoard(storedTrash, operator, quoteInput, match);
+assert.equal(restoredId, restored.id);
+assert.equal(storedTrash.energyQuotes.length, originalCount);
+const updated = storedTrash.energyQuotes.find((quote) => quote.id === revised.id);
+assert.equal(updated.selectedOfferName, "Offerta aggiornata");
+assert.equal(updated.createdBy, match.createdBy);
+assert.equal(updated.createdAt, match.createdAt);
+assert.equal(restored.completedQuoteId, updated.id);
+assert.deepEqual(restored.attachments, [bill]);
+assert.equal(quoteBoardStage(restored), "accettati");
+assert.throws(() => replaceSavedQuoteInBoard(storedTrash, operator, quoteInput, match), /è cambiato/);
+const separateRequest = savePendingQuote(storedTrash, operator, { firstName: "Ada", lastName: "Verdi", commodity: "gas", customerType: "RES" });
+replaceSavedQuoteInBoard(storedTrash, operator, quoteInput, updated, separateRequest.id);
+assert.equal(separateRequest.completedQuoteId, match.id);
+assert.equal(storedTrash.energyQuotes.find((quote) => quote.id === match.id).pendingQuoteId, restored.id);
+assert.equal(quoteBoardStage(separateRequest), "preventivati");
 console.log("Pending quote checks passed: attachments, legacy statuses, ownership, workflow, POD/PDR validation, conversion, duplicate protection and future loading matches.");

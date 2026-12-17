@@ -144,8 +144,11 @@ export type EnergyQuote = {
   agencyCommission: number;
   inputSnapshot: Record<string, string | number | boolean | undefined>;
   createdAt: string;
+  updatedAt?: string;
   createdBy: string;
 };
+
+export type EnergyQuoteDraft = Omit<EnergyQuote, "id" | "createdAt" | "updatedAt" | "pendingQuoteId">;
 
 export type PendingQuoteStatus = "da_preventivare" | "preventivato" | "inviato_alla_fonte" | "convertito";
 export type QuoteBoardStage = "in_coda" | "preventivati" | "accettati" | "attivi" | "ko";

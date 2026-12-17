@@ -3327,6 +3327,10 @@ td small {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
 }
 
+.quote-save-dialog { width: min(34rem, calc(100% - 2rem)); }
+.quote-save-dialog .operations-actions { margin-bottom: 0; }
+.quote-save-dialog select { font-size: .9rem; }
+
 .quote-archive-print {
   display: none;
 }

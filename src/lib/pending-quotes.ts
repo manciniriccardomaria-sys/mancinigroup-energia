@@ -1,7 +1,8 @@
-import type { Customer, EnergyQuote, PendingEnergyQuote, PendingQuoteStatus, QuoteBoardStage, SessionUser, StoreData } from "./types";
+import type { Customer, EnergyQuote, EnergyQuoteDraft, PendingEnergyQuote, PendingQuoteStatus, QuoteBoardStage, SessionUser, StoreData } from "./types";
 import { isPersonalUser } from "./view-model";
 import { addCustomerToStore } from "./client-store";
 import { normalizePodPdr } from "./normalize";
+import { energyQuoteName } from "./quote-name";
 
 type PendingQuoteInput = Pick<PendingEnergyQuote, "firstName" | "lastName" | "phone" | "commodity" | "customerType" | "sourceId" | "notes" | "dueDate" | "attachments" | "driveFolderUrl">;
 
@@ -121,7 +122,7 @@ export function setPendingQuoteStatus(store: StoreData, user: SessionUser, id: s
 
 export function completePendingQuote(store: StoreData, user: SessionUser, id: string, quoteId: string) {
   const pending = visiblePendingQuotes(store, user).find((quote) => quote.id === id);
-  const saved = store.energyQuotes.find((quote) => quote.id === quoteId && quote.createdBy === user.id);
+  const saved = store.energyQuotes.find((quote) => quote.id === quoteId && (!isPersonalUser(user) || quote.createdBy === user.id));
   if (!pending || !saved || saved.commodity !== pending.commodity) throw new Error("Richiesta non disponibile.");
   const previousStatus = pendingQuoteStatus(pending);
   pending.completedQuoteId = saved.id;
@@ -148,14 +149,54 @@ export function recordSavedQuoteInBoard(store: StoreData, user: SessionUser, sav
     customerType: saved.customerType,
     sourceId: saved.sourceId,
     createdBy: user.id,
-    createdAt: saved.createdAt,
-    updatedAt: saved.createdAt,
+    createdAt: saved.updatedAt ?? saved.createdAt,
+    updatedAt: saved.updatedAt ?? saved.createdAt,
     status: "preventivato",
     completedQuoteId: saved.id
   };
   store.pendingEnergyQuotes.unshift(pending);
   saved.pendingQuoteId = pending.id;
   return pending.id;
+}
+
+function quoteCustomerName(quote: Pick<EnergyQuote, "customerFirstName" | "customerLastName">) {
+  return `${quote.customerFirstName ?? ""} ${quote.customerLastName ?? ""}`
+    .normalize("NFC").toLocaleLowerCase("it").replace(/’/g, "'").trim().replace(/\s+/g, " ");
+}
+
+export function matchingSavedQuotes(store: StoreData, user: SessionUser, input: EnergyQuoteDraft) {
+  const name = quoteCustomerName(input);
+  if (!name) return [];
+  return store.energyQuotes.filter((quote) =>
+    (!isPersonalUser(user) || quote.createdBy === user.id) &&
+    quote.commodity === input.commodity && quote.customerType === input.customerType &&
+    (!quote.sourceId || !input.sourceId || quote.sourceId === input.sourceId) &&
+    quoteCustomerName(quote) === name
+  ).sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt));
+}
+
+export function replaceSavedQuoteInBoard(store: StoreData, user: SessionUser, input: EnergyQuoteDraft, match: EnergyQuote, pendingId?: string) {
+  const existing = matchingSavedQuotes(store, user, input).find((quote) => quote.id === match.id);
+  if (!existing || existing.updatedAt !== match.updatedAt) throw new Error("Il preventivo è cambiato. Controlla l’archivio e riprova.");
+
+  const requests = visiblePendingQuotes(store, user);
+  const originalRequest = requests.find((quote) => quote.id === existing.pendingQuoteId)
+    ?? requests.find((quote) => quote.completedQuoteId === existing.id);
+  const replacement: EnergyQuote = {
+    ...input,
+    id: existing.id,
+    name: energyQuoteName(input.commodity, input.customerFirstName, input.customerLastName),
+    createdBy: existing.createdBy,
+    createdAt: existing.createdAt,
+    updatedAt: new Date().toISOString(),
+    sourceId: input.sourceId ?? existing.sourceId,
+    sourceName: input.sourceId ? input.sourceName : existing.sourceName,
+    inputSnapshot: { ...input.inputSnapshot, sourceId: input.sourceId ?? existing.sourceId }
+  };
+  store.energyQuotes[store.energyQuotes.indexOf(existing)] = replacement;
+  const linkedId = recordSavedQuoteInBoard(store, user, replacement, pendingId ?? originalRequest?.id);
+  if (originalRequest) replacement.pendingQuoteId = originalRequest.id;
+  return linkedId;
 }
 
 export function convertPendingQuote(store: StoreData, user: SessionUser, id: string, podPdr: string) {

@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
   type Firestore,
   where,
   writeBatch
@@ -290,6 +291,32 @@ export async function readFirestoreStore(db: Firestore, adminEmail?: string, rea
 
 export async function writeFirestoreStore(db: Firestore, previous: StoreData, next: StoreData) {
   const operations = collectionKeys.flatMap((key) => diffCollection(previous, next, key));
+  const previousQuotes = new Map(previous.energyQuotes.map((quote) => [quote.id, quote]));
+  const replacingQuote = operations.some((operation) => operation.type === "set" && operation.collectionKey === "energyQuotes"
+    && Boolean(operation.value.updatedAt) && previousQuotes.has(operation.id));
+  if (replacingQuote) {
+    const previousRequests = new Map(previous.pendingEnergyQuotes.map((quote) => [quote.id, quote]));
+    await runTransaction(db, async (transaction) => {
+      const writes = operations.map((operation) => ({
+        operation,
+        ref: doc(db, STORE_ROOT, operation.collectionKey, "items", operation.id),
+        expected: operation.collectionKey === "energyQuotes" ? previousQuotes.get(operation.id)
+          : operation.collectionKey === "pendingEnergyQuotes" ? previousRequests.get(operation.id) : undefined
+      }));
+      await Promise.all(writes.map(async ({ ref, expected }) => {
+        if (!expected) return;
+        const current = (await transaction.get(ref)).data();
+        if (!current || current.createdAt !== expected.createdAt || current.updatedAt !== expected.updatedAt) {
+          throw new Error("Il preventivo o la pratica sono stati aggiornati da un’altra sessione. Ricarica la pagina e riprova.");
+        }
+      }));
+      for (const { operation, ref } of writes) {
+        if (operation.type === "delete") transaction.delete(ref);
+        else transaction.set(ref, stripUndefined(operation.value) as StoreItem);
+      }
+    });
+    return;
+  }
   await commitOperations(db, operations);
 }
 
