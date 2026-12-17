@@ -101,9 +101,9 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         if (!current && queueDrawer.current) queueDrawer.current.open = true;
         closeForm();
       }
-      else await Promise.allSettled(uploaded.map(deleteQuoteBill));
+      else await Promise.allSettled(uploaded.map((file) => deleteQuoteBill(file)));
     } catch (problem) {
-      await Promise.allSettled(uploaded.map(deleteQuoteBill));
+      await Promise.allSettled(uploaded.map((file) => deleteQuoteBill(file)));
       setError(problem instanceof Error ? problem.message : "Caricamento bollette non riuscito.");
     } finally { setSaving(false); }
   }

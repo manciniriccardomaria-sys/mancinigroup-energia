@@ -37,10 +37,15 @@ function encode(bytes: Uint8Array) {
   return btoa(text);
 }
 
-export async function deleteQuoteBill(file: QuoteBillAttachment) {
+function fileDocument(id: string, practiceId?: string) {
+  const db = firebaseDb();
+  return practiceId ? doc(db, "customerDocuments", practiceId, "files", id) : doc(db, "quoteBillFiles", id);
+}
+
+export async function deleteQuoteBill(file: QuoteBillAttachment, practiceId?: string) {
   if (localFilesEnabled()) return localFile(file.id, "delete");
   const db = firebaseDb();
-  const ref = doc(db, "quoteBillFiles", file.id);
+  const ref = fileDocument(file.id, practiceId);
   const snapshot = await getDocs(collection(ref, "chunks"));
   const batch = writeBatch(db);
   snapshot.docs.forEach((chunk) => batch.delete(chunk.ref));
@@ -48,7 +53,7 @@ export async function deleteQuoteBill(file: QuoteBillAttachment) {
   await batch.commit();
 }
 
-export async function uploadQuoteBill(file: File, user: SessionUser, ownerId: string, sourceId?: string): Promise<QuoteBillAttachment> {
+export async function uploadQuoteBill(file: File, user: SessionUser, ownerId: string, sourceId?: string, practiceId?: string): Promise<QuoteBillAttachment> {
   validateBillFile(file);
   const metadata: QuoteBillAttachment = {
     id: `bill_${crypto.randomUUID()}`,
@@ -64,7 +69,7 @@ export async function uploadQuoteBill(file: File, user: SessionUser, ownerId: st
     return metadata;
   }
   const db = firebaseDb();
-  const ref = doc(db, "quoteBillFiles", metadata.id);
+  const ref = fileDocument(metadata.id, practiceId);
   await setDoc(ref, { ...metadata, ownerId, sourceId: sourceId ?? null, ready: false });
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -79,19 +84,18 @@ export async function uploadQuoteBill(file: File, user: SessionUser, ownerId: st
     await setDoc(ref, { ready: true }, { merge: true });
     return metadata;
   } catch (error) {
-    await deleteQuoteBill(metadata).catch(() => undefined);
+    await deleteQuoteBill(metadata, practiceId).catch(() => undefined);
     throw error;
   }
 }
 
-export async function readQuoteBill(file: QuoteBillAttachment): Promise<Blob> {
+export async function readQuoteBill(file: QuoteBillAttachment, practiceId?: string): Promise<Blob> {
   if (localFilesEnabled()) {
     const blob = await localFile<Blob | undefined>(file.id, "read");
     if (!blob) throw new Error("Bolletta non trovata nell’archivio locale.");
     return blob;
   }
-  const db = firebaseDb();
-  const ref = doc(db, "quoteBillFiles", file.id);
+  const ref = fileDocument(file.id, practiceId);
   const manifest = await getDoc(ref);
   const metadata = manifest.data();
   if (!metadata?.ready || !Number.isInteger(metadata.chunkCount) || metadata.chunkCount < 1 || metadata.chunkCount > MAX_BILL_BYTES / CHUNK_BYTES) throw new Error("Bolletta non disponibile o caricamento incompleto.");
@@ -106,8 +110,8 @@ export async function readQuoteBill(file: QuoteBillAttachment): Promise<Blob> {
   return blob;
 }
 
-export async function downloadQuoteBill(file: QuoteBillAttachment, customerName: string) {
-  const blob = await readQuoteBill(file);
+export async function downloadQuoteBill(file: QuoteBillAttachment, customerName: string, practiceId?: string) {
+  const blob = await readQuoteBill(file, practiceId);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -53,6 +53,15 @@ const { uploadQuoteBill, readQuoteBill, deleteQuoteBill, validateBillFile, MAX_B
   failNextChunkBatch = true;
   await assert.rejects(() => uploadQuoteBill(file, user, 'agent-owner', 'source'), /network/);
   assert.equal(records.size, 0, 'Failed uploads must remove their manifest and parts');
+  const practice = 'practice-a';
+  const document = new File(['%PDF-1.4 test'], 'identita.pdf', { type: 'application/pdf' });
+  const privateFile = await uploadQuoteBill(document, user, 'agent-owner', 'source', practice);
+  assert.ok(records.has(`customerDocuments/${practice}/files/${privateFile.id}`));
+  assert.ok(!records.has(`quoteBillFiles/${privateFile.id}`));
+  assert.equal(await (await readQuoteBill(privateFile, practice)).text(), '%PDF-1.4 test');
+  await assert.rejects(() => readQuoteBill(privateFile, 'practice-b'), /non disponibile/);
+  await deleteQuoteBill(privateFile, practice);
+  assert.equal(records.size, 0);
   assert.throws(() => validateBillFile({name:'bill.html',size:100,type:'text/html'}));
   assert.throws(() => validateBillFile({name:'bill.pdf',size:MAX_BILL_BYTES+1,type:'application/pdf'}));
   assert.throws(() => validateBillFile({name:'bill.pdf',size:0,type:'application/pdf'}));

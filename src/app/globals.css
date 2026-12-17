@@ -532,6 +532,19 @@ textarea:focus {
 .panel.quote-board-editor-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
 .quote-board-request .pending-quote-form { margin: 0 0 10px; }
 
+.customer-documents-panel { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: 7px; background: #f8fafc; }
+.customer-documents-panel > summary { cursor: pointer; padding: 9px 10px; color: var(--green-dark); font-size: .88rem; font-weight: 750; }
+.customer-documents-panel > summary svg { margin-inline: 3px; vertical-align: text-bottom; }
+.customer-documents-body { padding: 0 10px 10px; }
+.customer-documents-body fieldset { display: grid; gap: 8px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.customer-documents-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.customer-documents-grid > *, .customer-document-field label { min-width: 0; }
+.customer-documents-grid input, .customer-documents-body .secondary-button { min-height: 34px; padding: 5px 7px; font-size: .8rem; }
+.customer-documents-body .secondary-button { justify-self: start; max-width: 100%; }
+.customer-documents-body p { margin: 4px 0; font-size: .8rem; }
+.customer-document-field .secondary-button { margin-top: 4px; }
+.customer-document-field .secondary-button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 @media (max-width: 1000px) {
   .application-navigation { align-items: flex-start; }
   .application-navigation .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

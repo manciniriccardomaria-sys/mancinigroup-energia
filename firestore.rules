@@ -187,6 +187,49 @@ service cloud.firestore {
       );
     }
 
+    match /customerDocuments/{practiceId} {
+      function canAccessPractice() {
+        let parent = /databases/$(database)/documents/appData/pendingEnergyQuotes/items/$(practiceId);
+        return hasActiveAccess() && exists(parent) && (
+          hasFullDataAccess() || (isPersonalProfile() &&
+            get(parent).data.createdBy == access().id &&
+            get(parent).data.sourceId == access().sourceId)
+        );
+      }
+
+      function validCustomerDocuments() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['email', 'phone', 'iban', 'files']) &&
+          data.get('email', '') is string && data.get('email', '').size() <= 254 &&
+          data.get('phone', '') is string && data.get('phone', '').size() <= 50 &&
+          data.get('iban', '') is string && data.get('iban', '').size() <= 34 &&
+          data.files is map &&
+          data.files.keys().hasOnly(['identity', 'previousBill', 'cte', 'contract', 'companyRegister']);
+      }
+
+      allow get: if canAccessPractice();
+      allow create, update: if canAccessPractice() && validCustomerDocuments();
+
+      match /files/{fileId} {
+        allow get, delete: if canAccessPractice();
+        allow create: if canAccessPractice() && validBill(fileId) &&
+          request.resource.data.ready == false && request.resource.data.uploadedBy == access().id;
+        allow update: if canAccessPractice() && validBill(fileId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ready']) && request.resource.data.ready == true;
+
+        match /chunks/{chunkId} {
+          function manifest() {
+            return get(/databases/$(database)/documents/customerDocuments/$(practiceId)/files/$(fileId)).data;
+          }
+
+          allow read, delete: if canAccessPractice();
+          allow create: if canAccessPractice() && manifest().ready == false &&
+            request.resource.data.keys().hasOnly(['data']) && request.resource.data.data is string &&
+            request.resource.data.data.size() <= 699052 && int(chunkId) >= 0 && int(chunkId) < manifest().chunkCount;
+        }
+      }
+    }
+
     match /appData/managedOffers/items/{documentId} {
       allow read: if hasActiveAccess();
       allow write: if hasFullDataAccess();
@@ -223,27 +266,28 @@ service cloud.firestore {
       allow read, write: if hasFullDataAccess();
     }
 
+    function validBill(fileId) {
+      return request.resource.data.keys().hasOnly([
+        'id', 'originalName', 'mimeType', 'size', 'chunkCount', 'uploadedAt', 'uploadedBy', 'ownerId', 'sourceId', 'ready'
+      ]) && request.resource.data.id == fileId &&
+        request.resource.data.originalName is string &&
+        request.resource.data.mimeType in ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] &&
+        request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 10485760 &&
+        request.resource.data.chunkCount is int && request.resource.data.chunkCount > 0 && request.resource.data.chunkCount <= 20 &&
+        request.resource.data.ownerId is string && request.resource.data.ready is bool;
+    }
+
     match /quoteBillFiles/{fileId} {
       function ownsBill(data) {
         return isPersonalProfile() && data.ownerId == access().id && data.sourceId == access().sourceId;
       }
 
-      function validBill() {
-        return request.resource.data.keys().hasOnly([
-          'id', 'originalName', 'mimeType', 'size', 'chunkCount', 'uploadedAt', 'uploadedBy', 'ownerId', 'sourceId', 'ready'
-        ]) && request.resource.data.id == fileId &&
-          request.resource.data.originalName is string &&
-          request.resource.data.mimeType in ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] &&
-          request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 10485760 &&
-          request.resource.data.chunkCount is int && request.resource.data.chunkCount > 0 && request.resource.data.chunkCount <= 20 &&
-          request.resource.data.ownerId is string && request.resource.data.ready is bool;
-      }
 
       allow read, delete: if hasFullDataAccess() || ownsBill(resource.data);
-      allow create: if validBill() && request.resource.data.ready == false && (
+      allow create: if validBill(fileId) && request.resource.data.ready == false && (
         hasFullDataAccess() || (ownsBill(request.resource.data) && request.resource.data.uploadedBy == access().id)
       );
-      allow update: if validBill() && (hasFullDataAccess() || ownsBill(resource.data)) &&
+      allow update: if validBill(fileId) && (hasFullDataAccess() || ownsBill(resource.data)) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ready']) && request.resource.data.ready == true;
 
       match /chunks/{chunkId} {
