@@ -1048,6 +1048,12 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
   );
 }
 
+function ServiceBrandLogo() {
+  return <div className="service-brand-logo">
+    <Image src="/mancini-luce-gas-logo.svg" alt="Mancini Service Luce e Gas" width={336} height={192} loading="eager" />
+  </div>;
+}
+
 function LoginScreen({
   flash,
   onLogin,
@@ -1078,11 +1084,8 @@ function LoginScreen({
     <main className="login-shell">
       <section className="login-panel">
         <div className="brand-block">
-          <div className="brand-mark">MG</div>
-          <div>
-            <p className="eyebrow">Mancini Group</p>
-            <h1>Gestionale Energia</h1>
-          </div>
+          <ServiceBrandLogo />
+          <h1>Gestionale Energia</h1>
         </div>
         {warning && <div className="alert error">{warning}</div>}
         {flash && <div className={`alert ${flash.type}`}>{flash.message}</div>}
@@ -1122,11 +1125,8 @@ function LoadErrorScreen({
     <main className="login-shell">
       <section className="login-panel">
         <div className="brand-block">
-          <div className="brand-mark">MG</div>
-          <div>
-            <p className="eyebrow">Mancini Group</p>
-            <h1>Dati non caricati</h1>
-          </div>
+          <ServiceBrandLogo />
+          <h1>Dati non caricati</h1>
         </div>
         <div className="alert error">{error}</div>
         <div className="split-actions">
@@ -1177,11 +1177,8 @@ function AppChrome({
     <main className="app-shell">
       <header className="topbar">
         <div className="topbar-brand">
-          <div className="brand-mark small" aria-hidden="true">MG</div>
-          <div>
-            <p className="eyebrow">Mancini Group</p>
-            <p className="topbar-app-name">Gestionale Energia</p>
-          </div>
+          <ServiceBrandLogo />
+          <p className="topbar-app-name">Gestionale Energia</p>
         </div>
         <div className="topbar-actions">
           <div className="user-pill">

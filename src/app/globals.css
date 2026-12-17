@@ -84,9 +84,32 @@ button {
 }
 
 .brand-block {
-  gap: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 24px;
 }
+
+.service-brand-logo {
+  position: relative;
+  flex: none;
+  width: clamp(148px, 18vw, 202px);
+  aspect-ratio: 4.5;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #092633;
+}
+
+.service-brand-logo img {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: calc(100% - 16px);
+  height: auto;
+  transform: translateY(-50%);
+}
+
+.brand-block .service-brand-logo { width: min(212px, 100%); }
 
 .brand-mark {
   width: 54px;
