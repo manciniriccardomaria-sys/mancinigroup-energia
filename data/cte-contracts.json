@@ -1,0 +1,680 @@
+{
+  "contracts": [
+    {
+      "provider": "met",
+      "audience": "residenziale",
+      "name": "Richiesta di fornitura Casa",
+      "file": "modelli/Condizioni Generali di Fornitura_HHome_Agenti 2026 OK.pdf"
+    },
+    {
+      "provider": "met",
+      "audience": "business",
+      "name": "Richiesta di fornitura Imprese",
+      "file": "modelli/Condizioni Generali di Fornitura_SME_Agenti_17072024 EDITABILE.pdf"
+    },
+    {
+      "provider": "alperia",
+      "audience": "residenziale",
+      "name": "Proposta di contratto Felix Retail",
+      "file": "modelli/E_X-0060-D-0426 PDA FELIX Retail ITA.pdf"
+    },
+    {
+      "provider": "alperia",
+      "audience": "business",
+      "name": "Proposta di contratto Felix Business",
+      "file": "modelli/E_X-0059-D-0426 PDA Felix Business ITA.pdf"
+    }
+  ],
+  "offers": [
+    {
+      "provider": "alperia",
+      "name": "Alperia Gas Home Standard",
+      "audience": "residenziale",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-11-11",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_GAS_HOME_STANDARD_045427GNVML02XX2815015X261111XVE_NOC.pdf",
+          "zone": "Nord-occidentale",
+          "zoneCode": "NOC"
+        },
+        {
+          "file": "offerte/ALPERIA_GAS_HOME_STANDARD_045427GNVML02XX2815015X261111XVE_NOR.pdf",
+          "zone": "Nord-orientale",
+          "zoneCode": "NOR"
+        },
+        {
+          "file": "offerte/ALPERIA_GAS_HOME_STANDARD_045427GNVML02XX2815015X261111XVE_CEN.pdf",
+          "zone": "Centrale",
+          "zoneCode": "CEN"
+        },
+        {
+          "file": "offerte/ALPERIA_GAS_HOME_STANDARD_045427GNVML02XX2815015X261111XVE_SOC.pdf",
+          "zone": "Centro-Sud occidentale",
+          "zoneCode": "SOC"
+        },
+        {
+          "file": "offerte/ALPERIA_GAS_HOME_STANDARD_045427GNVML02XX2815015X261111XVE_SOR.pdf",
+          "zone": "Centro-Sud orientale",
+          "zoneCode": "SOR"
+        },
+        {
+          "file": "offerte/ALPERIA_GAS_HOME_STANDARD_045427GNVML02XX2815015X261111XVE_MER.pdf",
+          "zone": "Meridionale",
+          "zoneCode": "MER"
+        }
+      ],
+      "code": "045427GNVML02XX2815015X261111XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Gas Index Braies",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-04-01",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_GAS_INDEX_BRAIES_045427GNVML01XX2935025X260401XVE.pdf"
+        }
+      ],
+      "code": "045427GNVML01XX2935025X260401XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Gas Index Carezza",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-04-01",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_GAS_INDEX_CAREZZA_045427GNVML01XX2895030X260401XVE.pdf"
+        }
+      ],
+      "code": "045427GNVML01XX2895030X260401XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Home Clear",
+      "audience": "residenziale",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-07-11",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_HOME_CLEAR_045427ENVOL02XX3275021X260711XVE.pdf"
+        }
+      ],
+      "code": "045427ENVOL02XX3275021X260711XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Home Standard",
+      "audience": "residenziale",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-07-11",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_HOME_STANDARD_045427ENVOL02XX3295026X260711XVE.pdf"
+        }
+      ],
+      "code": "045427ENVOL02XX3295026X260711XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Power Fix Braies",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_POWER_FIX_BRAIES_045427ENFFL04XX4995669X261211XVE.pdf"
+        }
+      ],
+      "code": "045427ENFFL04XX4995669X261211XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Power Fix Caldaro",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_POWER_FIX_CALDARO_045427ENFFL04XX5005671X261211XVE.pdf"
+        }
+      ],
+      "code": "045427ENFFL04XX5005671X261211XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Power Index Carezza",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-04-01",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_POWER_INDEX_CAREZZA_045427ENVOL01XX3195058X260401XVE.pdf"
+        }
+      ],
+      "code": "045427ENVOL01XX3195058X260401XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Power Index Vernago",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-04-01",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_POWER_INDEX_VERNAGO_045427ENVOL01XX3175056X260401XVE.pdf"
+        }
+      ],
+      "code": "045427ENVOL01XX3175056X260401XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Smile Safety",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_SMILE_SAFETY_045427ENFML01XX5985831X261211XVE.pdf"
+        }
+      ],
+      "code": "045427ENFML01XX5985831X261211XVE"
+    },
+    {
+      "provider": "alperia",
+      "name": "Alperia Smile Standard",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_SMILE_STANDARD_045427ENFML07XX4775571X261211XVE.pdf"
+        }
+      ],
+      "code": "045427ENFML07XX4775571X261211XVE"
+    },
+    {
+      "provider": "met",
+      "name": "4 Home Gas Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE 4 Home Gas Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX3594HOMEXFIXXGAS5"
+    },
+    {
+      "provider": "met",
+      "name": "4 Home Gas Fix 24",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE 4 Home Gas Fix 24 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX3594HOMEXFIXGAS24"
+    },
+    {
+      "provider": "met",
+      "name": "4 Home Gas Fix 36",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE 4 Home Gas Fix 36 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX3594HOMEXFIXGAS36"
+    },
+    {
+      "provider": "met",
+      "name": "Business Gas Fix",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Business Gas Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359BUSINESSGASFIX"
+    },
+    {
+      "provider": "met",
+      "name": "Business Gas Fix 24 mesi",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Business Gas Fix 24 mesi 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359BUSINESSGFIX24"
+    },
+    {
+      "provider": "met",
+      "name": "Business Gas Flex",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Business Gas Flex 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359BUSINESSGSFLEX"
+    },
+    {
+      "provider": "met",
+      "name": "CALENDAR FIX GAS 12 mesi",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE CALENDAR FIX GAS 12 mesi 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359CALENDFIXGAS12"
+    },
+    {
+      "provider": "met",
+      "name": "CALENDAR FIX GAS 24 mesi",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE CALENDAR FIX GAS 24 mesi 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359CALENDFIXGAS24"
+    },
+    {
+      "provider": "met",
+      "name": "CALENDAR FLEX GAS",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE CALENDAR FLEX GAS 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359CALEN_FLEX_GAS"
+    },
+    {
+      "provider": "met",
+      "name": "CONDOMINIO DYNAMIC Gas",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE CONDOMINIO DYNAMIC Gas 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359CONDXDYNXGASX3"
+    },
+    {
+      "provider": "met",
+      "name": "DYNAMIC LIGHT Gas",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE DYNAMIC LIGHT Gas 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359DYNAMICGSLIGHT"
+    },
+    {
+      "provider": "met",
+      "name": "Easy Home Gas Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Easy Home Gas Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359EASYHOMEFXGAS4"
+    },
+    {
+      "provider": "met",
+      "name": "Family Gas Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Family Gas Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359FAMILYXFIXGAS5"
+    },
+    {
+      "provider": "met",
+      "name": "Family Gas Flex",
+      "audience": "residenziale",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Family Gas Flex 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359FAMILYFLEXGAS5"
+    },
+    {
+      "provider": "met",
+      "name": "FLASH 2YOU GAS",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE FLASH 2YOU GAS 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359SMEXFLHX2YOUX3"
+    },
+    {
+      "provider": "met",
+      "name": "FLASH 4YOU GAS",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE FLASH 4YOU GAS 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359SMEXFLHX4YOUX3"
+    },
+    {
+      "provider": "met",
+      "name": "FLASH ONE GAS",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE FLASH ONE GAS 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359FLASHXONEXXXX3"
+    },
+    {
+      "provider": "met",
+      "name": "Home Gas Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Home Gas Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359HOMEXFIXXGASX5"
+    },
+    {
+      "provider": "met",
+      "name": "LARGE INDEX GAS",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE LARGE INDEX GAS 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359LARGEINDEXXGAS"
+    },
+    {
+      "provider": "met",
+      "name": "MET Team Gas Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE MET Team Gas Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNFML46XX359TEAMXGASXFIXXX"
+    },
+    {
+      "provider": "met",
+      "name": "SICURO Gas FLEX",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "gas",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE SICURO Gas FLEX 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846GNVML46XX359SICUROXGSXFLX3"
+    },
+    {
+      "provider": "met",
+      "name": "4 Home Power Fix 24",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE 4 Home Power Fix 24 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENFML46XX3594HOMEFIXEEMN24"
+    },
+    {
+      "provider": "met",
+      "name": "4 Home Power Fix 36",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE 4 Home Power Fix 36 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENFML46XX3594HOMEFIXEEMN36"
+    },
+    {
+      "provider": "met",
+      "name": "Business Power Fix",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Business Power Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENFFL46XX359BUSINESSXEEFIX"
+    },
+    {
+      "provider": "met",
+      "name": "Business Power Fix 24 mesi",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Business Power Fix 24 mesi 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENFFL46XX359BUSINESSEFIX24"
+    },
+    {
+      "provider": "met",
+      "name": "Business Power Flex",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Business Power Flex 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENVOL46XX359BUSINESSEEFLEX"
+    },
+    {
+      "provider": "met",
+      "name": "CALENDAR FLEX POWER",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE CALENDAR FLEX POWER 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENVOL46XX359CAL_FLEX_POWER"
+    },
+    {
+      "provider": "met",
+      "name": "CER Make Energy Together",
+      "audience": "residenziale",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE CER Make Energy Together 03.12.2026.pdf"
+        }
+      ],
+      "enrollmentForm": "modelli/Modulo Adesione CER_MAKE ENERGY TOGETHER 13.02.2026.pdf",
+      "code": "026846ESVOL46XX359CERMAKENERTOG2"
+    },
+    {
+      "provider": "met",
+      "name": "Family Power Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Family Power Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENFML46XX359FAMFIXEEXMONX5"
+    },
+    {
+      "provider": "met",
+      "name": "Family Power Flex",
+      "audience": "residenziale",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Family Power Flex 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENVOL46XX359FAMILYFLEXEEX5"
+    },
+    {
+      "provider": "met",
+      "name": "FLASH ONE SPECIAL POWER",
+      "audience": "business",
+      "price": "variabile",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE FLASH ONE SPECIAL POWER 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENVOL46XX359FLASHXSPEC1022"
+    },
+    {
+      "provider": "met",
+      "name": "Sicuro Power Fix",
+      "audience": "business",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-03",
+      "documents": [
+        {
+          "file": "offerte/CTE Sicuro Power Fix 03.12.2026.pdf"
+        }
+      ],
+      "code": "026846ENFFL46XX359SICUROXFIXXEEX"
+    }
+  ],
+  "history": [
+    {
+      "code": "045427ENFML04XX4975666X261111XVE",
+      "provider": "alperia",
+      "file": "storico/ALPERIA_SMILE_SAFETY_CTE.pdf",
+      "validFrom": "2026-11-11",
+      "validUntil": "2026-11-24"
+    }
+  ]
+}

@@ -28,6 +28,7 @@ export type EnergyQuoteInput = {
   commodity: QuoteCommodity;
   customerType: QuoteCustomerType;
   selectedOfferCode?: string;
+  cteZone?: string;
   monthKey: string;
   secondMonthKey?: string;
   currentAveragePrice: number;
@@ -172,7 +173,7 @@ function customerTypeRank(customerType: QuoteCustomerType) {
   return customerType === "RES" ? 0 : 1;
 }
 
-function uniqueOffers(commodity: QuoteCommodity, catalog: OfferCatalogItem[]) {
+export function selectableQuoteOffers(commodity: QuoteCommodity, catalog: OfferCatalogItem[]) {
   const seen = new Set<string>();
   const sourceOffers = catalog;
 
@@ -317,7 +318,7 @@ function calculateLightQuote(input: EnergyQuoteInput, variables: MarketVariable[
     totalConsumption > 0 ? (currentSpend - marketCost) / (totalConsumption * lossFactor) : 0;
   const averageMonthlyConsumption = totalConsumption / periodCount;
   const annualConsumption = averageMonthlyConsumption * 12;
-  const offers = uniqueOffers("luce", catalog).filter((offer) => offer.customerType === input.customerType);
+  const offers = selectableQuoteOffers("luce", catalog).filter((offer) => offer.customerType === input.customerType);
   const offerToSelect = selectedOffer(offers, input.selectedOfferCode, input.customerType);
   const results = offers.map((offer) => {
     const fixed = offer.pricingType === "fixed";
@@ -446,7 +447,7 @@ function calculateGasQuote(input: EnergyQuoteInput, variables: MarketVariable[],
   const currentSpread = effectiveAveragePrice - weightedPsv - GAS_SYSTEM_OFFSET;
   const averageMonthlyConsumption = totalConsumption / periodCount;
   const annualConsumption = hasAnnualConsumption ? input.gasAnnualConsumption : 0;
-  const offers = uniqueOffers("gas", catalog).filter((offer) => offer.customerType === input.customerType);
+  const offers = selectableQuoteOffers("gas", catalog).filter((offer) => offer.customerType === input.customerType);
   const offerToSelect = selectedOffer(offers, input.selectedOfferCode, input.customerType);
   const results = offers.map((offer) => {
     const fixed = offer.pricingType === "fixed";
@@ -549,6 +550,7 @@ export function defaultEnergyQuoteInput(input?: Partial<EnergyQuoteInput>): Ener
     commodity: input?.commodity ?? "luce",
     customerType: input?.customerType ?? "RES",
     selectedOfferCode: input?.selectedOfferCode,
+    cteZone: input?.cteZone,
     monthKey: input?.monthKey ?? "",
     secondMonthKey: input?.secondMonthKey ?? "",
     currentAveragePrice: safeNumber(input?.currentAveragePrice ?? 0),

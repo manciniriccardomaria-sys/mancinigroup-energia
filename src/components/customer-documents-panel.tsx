@@ -5,9 +5,11 @@ import { Download, FolderOpen, X } from "lucide-react";
 import { customerDocumentFilename, customerDocumentSlots, readCustomerDocuments, updateCustomerFolders, type CustomerDocuments, type CustomerDocumentSlot } from "@/lib/customer-documents";
 import { quoteBoardStageLabels } from "@/lib/pending-quotes";
 import { deleteQuoteBill, downloadQuoteFile, readQuoteBill, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
-import type { PendingEnergyQuote, QuoteBillAttachment, QuoteBoardStage, SessionUser } from "@/lib/types";
+import { readCteDocument } from "@/lib/cte-catalog-files";
+import { cteAssetId, hasQuoteCte } from "@/lib/quote-cte";
+import type { PendingEnergyQuote, QuoteBillAttachment, QuoteBoardStage, QuoteCteAttachment, SessionUser } from "@/lib/types";
 
-export type CustomerFolderSupply = { practice: PendingEnergyQuote; offerName?: string };
+export type CustomerFolderSupply = { practice: PendingEnergyQuote; offerName?: string; cteAttachment?: QuoteCteAttachment };
 type Props = {
   supplies: CustomerFolderSupply[];
   user: SessionUser;
@@ -19,7 +21,7 @@ type Props = {
 };
 
 type FolderField = { slot: CustomerDocumentSlot; supply: CustomerFolderSupply; label: string; shared?: boolean };
-type FolderFile = { field: FolderField; file: QuoteBillAttachment; practiceId?: string };
+type FolderFile = { field: FolderField; id: string; originalName: string; read: () => Promise<Blob>; automatic?: boolean };
 
 const fieldKey = ({ slot, supply }: FolderField) => `${supply.practice.id}:${slot}`;
 
@@ -73,12 +75,26 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     const files = versions.flatMap((supply) => {
       const id = supply.practice.id;
       const file = records?.[id]?.files?.[field.slot];
-      return file ? [{ field: { ...field, supply }, file, practiceId: id }] : [];
+      if (field.slot === "cte" && file?.id.startsWith("cte_") &&
+          file.originalName !== supply.cteAttachment?.file.split("/").at(-1)) return [];
+      return file ? [{
+        field: { ...field, supply }, id: file.id, originalName: file.originalName,
+        read: () => readQuoteBill(file, id)
+      }] : [];
     });
     if (field.slot === "previousBill") {
-      return [...files, ...(field.supply.practice.attachments ?? []).map((file) => ({ field, file }))];
+      return [...files, ...(field.supply.practice.attachments ?? []).map((file) => ({
+        field, id: file.id, originalName: file.originalName, read: () => readQuoteBill(file)
+      }))];
     }
-    return files;
+    const attachment = field.supply.cteAttachment;
+    if (field.slot !== "cte" || !attachment || !hasQuoteCte(attachment)) return files;
+    const originalName = attachment.file.split("/").at(-1) ?? "CTE.pdf";
+    if (files.some((file) => file.originalName === originalName)) return files;
+    return [{
+      field, id: cteAssetId(attachment.provider, attachment.file), originalName, automatic: true,
+      read: () => readCteDocument(attachment.provider, attachment.file)
+    }, ...files];
   }
 
   const savedContacts = [
@@ -170,13 +186,13 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     return <div className="customer-document-field" key={fieldKey(field)}>
       <label>{field.label}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) =>
         setSelected({ ...selected, [fieldKey(field)]: event.target.files?.[0] })} /></label>
-      {filesFor(field).map(({ field: savedField, file, practiceId }) => {
-        const name = filename(savedField, file.originalName);
-        return <button key={file.id} className="secondary-button" type="button" title={name} aria-label={`Scarica ${name}`} onClick={() => {
+      {filesFor(field).map(({ field: savedField, id, originalName, read, automatic }) => {
+        const name = filename(savedField, originalName);
+        return <button key={id} className="secondary-button" type="button" title={name} aria-label={`Scarica ${automatic ? "CTE del preventivo: " : ""}${name}`} onClick={() => {
           setError("");
-          void readQuoteBill(file, practiceId).then((blob) => downloadQuoteFile(blob, name))
+          void read().then((blob) => downloadQuoteFile(blob, name))
             .catch(() => setError("Impossibile scaricare il documento."));
-        }}><Download size={15} aria-hidden="true" /><span>{name}</span></button>;
+        }}><Download size={15} aria-hidden="true" /><span>{automatic ? "CTE del preventivo" : name}</span></button>;
       })}
     </div>;
   }
@@ -188,11 +204,11 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
       const { strToU8, zipSync } = await import("fflate");
       const entries: Record<string, Uint8Array> = {};
       if (savedContacts) entries["Dati cliente.txt"] = strToU8(`${customerName}\n${savedContacts}\n`);
-      for (const { field, file, practiceId } of fields.flatMap(filesFor)) {
-        const basename = filename(field, file.originalName);
+      for (const { field, originalName, read } of fields.flatMap(filesFor)) {
+        const basename = filename(field, originalName);
         let name = basename;
         for (let copy = 2; Object.hasOwn(entries, name); copy++) name = basename.replace(/(\.[^.]+)?$/, (extension) => `_${copy}${extension}`);
-        entries[name] = new Uint8Array(await (await readQuoteBill(file, practiceId)).arrayBuffer());
+        entries[name] = new Uint8Array(await (await read()).arrayBuffer());
       }
       const archive = zipSync(entries, { level: 0 });
       downloadQuoteFile(new Blob([new Uint8Array(archive)], { type: "application/zip" }), `Documenti - ${customerName}.zip`);

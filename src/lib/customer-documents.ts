@@ -43,12 +43,12 @@ export function summarizeCustomerDocuments(documents: CustomerDocuments): Folder
   };
 }
 
-export function folderIsComplete(practices: PendingEnergyQuote[], summaries: Record<string, FolderSummary>, showSigned: boolean) {
+export function folderIsComplete(practices: PendingEnergyQuote[], summaries: Record<string, FolderSummary>, showSigned: boolean, automaticCtes: ReadonlySet<string> = new Set()) {
   const entries = practices.map((practice) => [practice, summaries[practice.id]] as const);
   const has = (slot: CustomerDocumentSlot) => entries.some(([, summary]) => summary?.files.includes(slot));
   return entries.every(([practice, summary]) => summary?.address &&
     (summary.files.includes("previousBill") || practice.attachments?.length) &&
-    summary.files.includes("cte") && (!showSigned || summary.files.includes("signedCte"))) &&
+    (summary.files.includes("cte") || automaticCtes.has(practice.id)) && (!showSigned || summary.files.includes("signedCte"))) &&
     entries.some(([practice, summary]) => summary?.phone || practice.phone?.trim()) &&
     entries.some(([, summary]) => summary?.email) && entries.some(([, summary]) => summary?.payment) &&
     has("identity") && has("contract") && (!showSigned || has("signedPda")) &&

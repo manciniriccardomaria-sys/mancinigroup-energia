@@ -117,6 +117,8 @@ export type CustomerTicket = {
   updatedAt: string;
 };
 
+export type QuoteCteAttachment = { provider: "alperia" | "met" | "agf"; file: string };
+
 export type EnergyQuote = {
   calculationSnapshot?: EnergyQuoteCalculation;
   pendingQuoteId?: string;
@@ -132,6 +134,7 @@ export type EnergyQuote = {
   customerType: "RES" | "BUS";
   selectedOfferCode: string;
   selectedOfferName: string;
+  cteAttachment?: QuoteCteAttachment;
   currentAveragePrice: number;
   currentSpread: number;
   currentPcv: number;

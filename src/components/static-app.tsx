@@ -6,6 +6,9 @@ import { otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
 import { PendingQuotesPanel } from "./pending-quotes-panel";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
+import { CteContractsView } from "./cte-contracts-view";
+import { CteDocumentButton } from "./cte-document-button";
+import { cteZonesForOffer, findQuoteCte, hasQuoteCte } from "@/lib/quote-cte";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
@@ -22,6 +25,7 @@ import {
   Download,
   Eraser,
   FilePlus2,
+  Files,
   Flame,
   FolderUp,
   Home,
@@ -124,6 +128,7 @@ export type StaticView =
   | "customers"
   | "caricamenti"
   | "offers"
+  | "cte-contratti"
   | "saved-quotes"
   | "tickets"
   | "call-calendar"
@@ -187,6 +192,7 @@ const navItems: Array<{
   { href: "/tickets/", view: "tickets", label: "Ticket clienti", icon: <MessageCircle size={18} /> },
   { href: "/call-calendar/", view: "call-calendar", label: "Calendario chiamate", icon: <CalendarDays size={18} />, roles: ["admin", "operativo"] },
   { href: "/offers/", view: "offers", label: "Offerte", icon: <Tags size={18} /> },
+  { href: "/cte-contratti/", view: "cte-contratti", label: "CTE e Contratti", icon: <Files size={18} /> },
   { href: "/sources/", view: "sources", label: "Fonti", icon: <UserPlus size={18} />, roles: ["admin", "operativo"] },
   { href: "/commissions/", view: "commissions", label: "Provvigioni", icon: <BarChart3 size={18} />, roles: ["admin", "frontline", "agent"] },
   { href: "/agency-commissions/", view: "agency-commissions", label: "Provvigioni agenzia", icon: <BadgeEuro size={18} />, roles: ["admin"] },
@@ -1026,6 +1032,7 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
       {view === "customers-new" && <NewCustomerView store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "customers" && <CustomersView store={store} user={sessionUser} mutateStore={mutateStore} onOpenTicket={(customer) => navigateToView("tickets", `/tickets/?customer=${encodeURIComponent(customer.id)}`)} />}
       {view === "caricamenti" && <CaricamentiView store={store} user={sessionUser} mutateStore={mutateStore} />}
+      {view === "cte-contratti" && <CteContractsView offers={store.managedOffers} />}
       {view === "offers" && <ManagedOffersView store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "call-calendar" && <EnergyCallCalendar store={store} user={sessionUser} mutateStore={mutateStore} />}
       {view === "tickets" && <TicketsView store={store} user={sessionUser} mutateStore={mutateStore} initialCustomer={visibleCustomers(sessionUser, store).find((customer) => customer.id === ticketCustomerId)} onClearInitialCustomer={() => { setTicketCustomerId(undefined); window.history.replaceState(null, "", "/tickets/"); }} />}
@@ -1173,7 +1180,7 @@ function AppChrome({
   const availableItems = navItems.filter((item) => canUseNavItem(user, item));
   const primaryItems = primaryViews.flatMap((target) => availableItems.filter((item) => item.view === target));
   const menuItems = operativo ? availableItems.filter((item) => !primaryViews.includes(item.view))
-    : ["offers", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
+    : ["offers", "cte-contratti", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
       availableItems.filter((item) => item.view === target));
   return (
     <main className="app-shell">
@@ -3427,6 +3434,7 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
       customerType: selected.customerType, offerEasy: selected.selectedOfferName,
     }, selected.annualConsumption, store.agencyCommissionTariffs,
   ) : undefined;
+  const archivedCte = selected?.cteAttachment;
   const detail = selected && <>
     <p>Data: {formatDate(selected.quoteDate)}</p>
     <div className="operations-detail"><p>Telefono: <strong>{selected.customerPhone || "—"}</strong></p><p>Fonte: <strong>{selected.sourceName || "—"}</strong></p>
@@ -3462,6 +3470,10 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
           <button type="button" className="secondary-button" onClick={() => detailDialog.current?.close()}>Chiudi dettaglio</button>
         </div>
         {detail}
+        {archivedCte && hasQuoteCte(archivedCte) && <section className="print-hidden" aria-label="Documenti del preventivo">
+          <h3>Documenti del preventivo</h3>
+          <CteDocumentButton className="secondary-button" provider={archivedCte.provider} file={archivedCte.file} label="Scarica CTE del preventivo" />
+        </section>}
         <div className="operations-actions">
           <button type="button" className="print-button" onClick={() => printEnergyQuote(savedQuoteName(selected))}>Stampa / salva PDF</button>
           {user.role === "admin" && <a className="secondary-button" href={`/agency-commissions/?quote=${encodeURIComponent(selected.id)}`}>Apri pratica provvigionale</a>}
@@ -3530,6 +3542,8 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   const comparisonOffers = [...offerChoices].sort((a, b) => Number(a.available === false) - Number(b.available === false) || b.annualSaving - a.annualSaving);
   const selectedOffer = calculation.selectedOffer;
   const selectedCatalogOffer = store.managedOffers.find(offer => offer.code === selectedOffer?.code);
+  const cteZones = cteZonesForOffer(selectedOffer?.code);
+  const cteZoneReady = !cteZones.length || cteZones.some(({ code }) => code === quoteInput.cteZone);
   const selectedMetTerms = selectedCatalogOffer?.met;
   const alperiaIndexedPower = Boolean(selectedCatalogOffer?.alperia?.indexedFallbackSpreads);
   const dynamicMonthOptions = previousQuoteMonthOptions(quoteInput.quoteDate);
@@ -3639,7 +3653,10 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
           const archived = addEnergyQuoteToStore(draft, plan.quote);
           linkedId = recordSavedQuoteInBoard(draft, user, archived, linkedId);
         }
-      }, replacement ? "Preventivo sostituito." : "Preventivo salvato.");
+      }, [
+        replacement ? "Preventivo sostituito." : "Preventivo salvato.",
+        plan.quote.cteAttachment ? "" : "CTE da verificare."
+      ].filter(Boolean).join(" "));
       if (!saved) return;
       if (linkedId) lastSavedQuote.current = { snapshot: plan.snapshot, identity: plan.identity, pendingId: linkedId };
     } finally {
@@ -3651,7 +3668,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   }
 
   async function saveQuote(printButton?: HTMLButtonElement) {
-    if (!selectedOffer || !quoteReady || saving || savePrompt) {
+    if (!selectedOffer || !quoteReady || !cteZoneReady || saving || savePrompt) {
       return;
     }
 
@@ -3685,6 +3702,8 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
       },
       createdBy: user.id
     };
+    const attachment = findQuoteCte(quote, selectedCatalogOffer);
+    if (attachment) quote.cteAttachment = attachment;
     const snapshot = JSON.stringify(quote);
     if (printButton?.isConnected && lastSavedQuote.current?.snapshot === snapshot) {
       printEnergyQuote(energyQuoteName(quote.commodity, quote.customerFirstName, quote.customerLastName));
@@ -3917,6 +3936,12 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
                     ))}
                   </select>
                 </label>
+                {cteZones.length > 0 && <label>Ambito tariffario della fornitura
+                  <select value={quoteInput.cteZone ?? ""} onChange={(event) => updateQuote("cteZone", event.target.value)}>
+                    <option value="">Seleziona l’ambito per allegare la CTE</option>
+                    {cteZones.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+                  </select>
+                </label>}
                 <label>
                   <span className="quote-field-caption">
                     <strong>Quota Fissa</strong>
@@ -4151,11 +4176,11 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
             </div>
 
             <div className="quote-actions">
-              <button className="secondary-button" type="button" disabled={!quoteReady || saving} onClick={() => void saveQuote()}>
+              <button className="secondary-button" type="button" disabled={!quoteReady || !cteZoneReady || saving} onClick={() => void saveQuote()}>
                 <Save size={18} />
                 Salva
               </button>
-              <button className="print-button" type="button" disabled={!quoteReady || saving} onClick={(event) => void saveQuote(event.currentTarget)}>
+              <button className="print-button" type="button" disabled={!quoteReady || !cteZoneReady || saving} onClick={(event) => void saveQuote(event.currentTarget)}>
                 <Upload size={18} />
                 Stampa
               </button>

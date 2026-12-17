@@ -10,3 +10,7 @@ backups/
 tmp/
 *.log
 tsconfig.tsbuildinfo
+
+# Local copies of supplier PDFs for development and seeding Firestore
+/public/cte-pdfs-local
+data/cte-pdfs-local/

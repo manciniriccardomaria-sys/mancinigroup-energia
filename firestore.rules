@@ -221,6 +221,13 @@ service cloud.firestore {
       );
     }
 
+    match /cteCatalogFiles/{fileId} {
+      allow get: if hasActiveAccess();
+      match /chunks/{chunkId} {
+        allow get: if hasActiveAccess();
+      }
+    }
+
     match /customerDocuments/{practiceId} {
       function canAccessPractice() {
         let parent = /databases/$(database)/documents/appData/pendingEnergyQuotes/items/$(practiceId);
