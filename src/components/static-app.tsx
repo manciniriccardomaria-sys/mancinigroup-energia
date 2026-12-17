@@ -7,7 +7,6 @@ import { PendingQuotesPanel } from "./pending-quotes-panel";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
 import { QuoteInstructions } from "./quote-instructions";
-import { MarketPricesPanel } from "./market-prices-panel";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
@@ -1015,7 +1014,6 @@ export function StaticApp({ initialView }: { initialView: StaticView }) {
 
   return (
     <AppChrome user={sessionUser} view={view} flash={visibleFlash} onLogout={handleLogout} onNavigate={navigateToView} onAppSwitch={openOtherApp} switchNotice={switchNotice}>
-      {((view === "dashboard" && sessionUser.role !== "operativo") || view === "preventivatore") && <MarketPricesPanel />}
       {view === "dashboard" && (sessionUser.role === "operativo"
         ? <SavedQuotesView key="board" kanban store={store} user={sessionUser} mutateStore={mutateStore} />
         : isPersonalUser(sessionUser)
