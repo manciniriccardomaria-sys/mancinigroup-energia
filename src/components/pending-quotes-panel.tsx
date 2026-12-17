@@ -191,7 +191,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
             {quote.driveFolderUrl && <a className="quote-board-drive" href={quote.driveFolderUrl} target="_blank" rel="noopener noreferrer" aria-label="Cartella Drive" title="Cartella Drive"><FolderOpen size={15} aria-hidden="true" /></a>}
           </div>
           {quote.attachments?.length ? <details className="quote-board-attachments">
-            <summary title="Allegati"><Paperclip size={14} aria-hidden="true" /> {quote.attachments.length}<span className="quote-board-visually-hidden">{quote.attachments.length === 1 ? " allegato" : " allegati"}</span></summary>
+            <summary title="Allegati"><Paperclip size={14} aria-hidden="true" /> {quote.attachments.length}<span className="visually-hidden">{quote.attachments.length === 1 ? " allegato" : " allegati"}</span></summary>
             <QuoteBillAttachments quote={quote} />
           </details> : null}
         </li>;

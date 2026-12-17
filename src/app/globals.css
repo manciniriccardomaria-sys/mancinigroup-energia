@@ -524,7 +524,7 @@ textarea:focus {
 .quote-board-attachments > summary { font-size: .75rem; }
 .quote-board-attachments .quote-bill-list { min-width: 0; margin-top: 4px; }
 .quote-board-attachments .quote-bill-list button { min-height: 30px; padding: 4px 6px; font-size: .75rem; }
-.quote-board-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :is(.quote-board-ko, .quote-board-trash) { margin-top: 8px; }
 :is(.quote-board-ko, .quote-board-trash) > summary { display: list-item; cursor: pointer; }
 :is(.quote-board-ko, .quote-board-trash) > summary span { margin-left: 6px; }
@@ -3405,16 +3405,11 @@ td small {
     line-height: 1.3;
   }
 
-  .energy-page-title,
   .login-panel h1 {
     font-size: var(--page-title-size);
     font-weight: 750;
     letter-spacing: -.035em;
     line-height: 1.15;
-  }
-
-  .energy-page-title {
-    margin-bottom: 16px;
   }
 
   .app-shell h2 {

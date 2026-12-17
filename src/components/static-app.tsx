@@ -1166,7 +1166,6 @@ function AppChrome({
 }) {
   const currentPage = navItems.find((item) => item.view === view);
   const operativo = user.role === "operativo";
-  const pageTitle = currentPage?.label;
   const primaryViews: StaticView[] = operativo
     ? ["dashboard", "call-calendar", "customers", "saved-quotes", "preventivatore"]
     : ["dashboard", "caricamenti", "call-calendar", "saved-quotes", "preventivatore"];
@@ -1215,7 +1214,7 @@ function AppChrome({
           ))}
         </nav>
       )}
-      {pageTitle && <h1 className="energy-page-title print-hidden">{pageTitle}</h1>}
+      {currentPage && <h1 className="visually-hidden print-hidden">{currentPage.label}</h1>}
       {flash && <div className={`alert ${flash.type}`}>{flash.message}</div>}
       {switchNotice && <div className="alert" role="status">{switchNotice}</div>}
       {children}

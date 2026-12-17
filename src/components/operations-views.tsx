@@ -75,7 +75,7 @@ export function TicketsView({ store, user, mutateStore, initialCustomer, onClear
         {(editing || initialCustomer) && <button className="secondary-button" type="button" onClick={() => { setEditing(undefined); setError(""); onClearInitialCustomer(); }}>Annulla</button>}
       </form>
     </section>
-    <section className="table-section operations-table"><h2>Ticket clienti ({tickets.length})</h2>
+    <section className="table-section operations-table"><h2>Elenco ticket ({tickets.length})</h2>
       <div className="operations-filters"><label>Cerca cliente, POD/PDR o problema<input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <label>Stato<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="tutti">Tutti</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></div>
       <div className="table-wrap"><table><thead><tr><th>Cliente</th><th>POD/PDR</th><th>Apertura</th><th>Problematica / richiesta</th><th>Stato</th><th>Azioni</th></tr></thead><tbody>
