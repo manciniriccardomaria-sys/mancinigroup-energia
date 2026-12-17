@@ -240,12 +240,15 @@ service cloud.firestore {
 
       function validCustomerDocuments() {
         let data = request.resource.data;
-        return data.keys().hasOnly(['email', 'phone', 'iban', 'supplyAddress', 'postalPayment', 'files']) &&
+        return data.keys().hasOnly(['email', 'phone', 'iban', 'supplyAddress', 'postalPayment', 'propertyTitle', 'propertyTitleDetail', 'files']) &&
           data.get('email', '') is string && data.get('email', '').size() <= 254 &&
           data.get('phone', '') is string && data.get('phone', '').size() <= 50 &&
           data.get('iban', '') is string && data.get('iban', '').size() <= 34 &&
           data.get('supplyAddress', '') is string && data.get('supplyAddress', '').size() <= 240 &&
           data.get('postalPayment', false) is bool &&
+          data.get('propertyTitle', '') in ['', 'ownership', 'rental', 'other'] &&
+          data.get('propertyTitleDetail', '') is string && data.get('propertyTitleDetail', '').size() <= 240 &&
+          (data.get('propertyTitle', '') == 'other' || data.get('propertyTitleDetail', '') == '') &&
           data.files is map &&
           data.files.keys().hasOnly(['identity', 'previousBill', 'cte', 'contract', 'companyRegister', 'signedCte', 'signedPda']);
       }

@@ -8,7 +8,7 @@ import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
 import { CteContractsView } from "./cte-contracts-view";
 import { CteDocumentButton } from "./cte-document-button";
-import { cteZonesForOffer, findQuoteCte, hasQuoteCte } from "@/lib/quote-cte";
+import { cteZonesForOffer, findQuoteCte, hasQuoteCte, savedQuoteCteZone } from "@/lib/quote-cte";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
@@ -3378,6 +3378,15 @@ function RulesView({ store, user, mutateStore }: ViewProps) {
   );
 }
 
+function savedQuoteInput(quote: EnergyQuote) {
+  const input = quote.inputSnapshot as Partial<EnergyQuoteInput>;
+  return defaultEnergyQuoteInput({
+    ...input,
+    selectedOfferCode: quote.selectedOfferCode,
+    cteZone: input.cteZone || savedQuoteCteZone(quote)
+  });
+}
+
 function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps & { kanban?: boolean }) {
   const [search, setSearch] = useState("");
   const [commodity, setCommodity] = useState("tutti");
@@ -3399,7 +3408,7 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
     && (commodity === "tutti" || quote.commodity === commodity)
     && `${savedQuoteName(quote)} ${quote.customerFirstName} ${quote.customerLastName} ${quote.customerPhone ?? ""} ${quote.selectedOfferName} ${quote.sourceName ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => b.quoteDate.localeCompare(a.quoteDate) || b.createdAt.localeCompare(a.createdAt));
-  if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."}</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={defaultEnergyQuoteInput(reopened.inputSnapshot as Partial<EnergyQuoteInput>)} revisionOf={reopenedPending?.id} /></>;
+  if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."}</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={savedQuoteInput(reopened)} revisionOf={reopenedPending?.id} /></>;
   if (preparing) return <>
     <section className={kanban ? "panel quote-board-editor-bar print-hidden" : "panel print-hidden"}>
       <button className="secondary-button" type="button" onClick={() => setPreparingId(undefined)}>{kanban ? "Torna al Kanban" : "Torna ai preventivi"}</button>
@@ -3414,12 +3423,12 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
     <PreventivatoreView key={preparing.id} store={store} user={user} mutateStore={mutateStore}
       pendingQuoteId={preparing.id}
       initialInput={kanban && preparedQuote
-        ? defaultEnergyQuoteInput({
-          ...preparedQuote.inputSnapshot, selectedOfferCode: preparedQuote.selectedOfferCode,
+        ? {
+          ...savedQuoteInput(preparedQuote),
           firstName: preparedQuote.customerFirstName, lastName: preparedQuote.customerLastName, phone: preparedQuote.customerPhone,
           commodity: preparedQuote.commodity, customerType: preparedQuote.customerType, sourceId: preparedQuote.sourceId
-        } as Partial<EnergyQuoteInput>)
-        : { ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
+        }
+        : { ...(preparedQuote ? savedQuoteInput(preparedQuote) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
           phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
   </>;
   function prepare(quote: PendingEnergyQuote) {

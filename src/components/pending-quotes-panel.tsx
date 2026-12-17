@@ -44,6 +44,18 @@ function normalizedIdentity(value: string) {
   return value.trim().toLocaleLowerCase("it");
 }
 
+function boardAddressLines(address: string | undefined) {
+  if (!address) return ["Indirizzo da inserire"];
+
+  // A CAP followed by a city also identifies the split in older entries without a comma.
+  const parts = address.match(/^(.+?)[,;\s]+(\d{5}(?!\d)[,\s]+\p{L}.*)$/u);
+  if (parts) return [parts[1].trim(), parts[2].trim()];
+
+  const separator = Math.max(address.lastIndexOf(","), address.lastIndexOf(";"));
+  const locality = address.slice(separator + 1).trim();
+  return separator > 0 && /\p{L}/u.test(locality) ? [address.slice(0, separator).trim(), locality] : [address];
+}
+
 const supplierLogos = {
   ALPERIA: { name: "Alperia", src: "/supplier-logos/alperia.png", width: 173, height: 58 },
   MET: { name: "MET", src: "/supplier-logos/met.png", width: 120, height: 84 },
@@ -62,6 +74,8 @@ function offerSupplier(quote: EnergyQuote, offer?: ManagedOffer) {
 export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban = false, requestToEdit, onCloseRequest }: Props) {
   const [editing, setEditing] = useState<PendingEnergyQuote | "new">();
   const [documentPractice, setDocumentPractice] = useState<BoardCard & { target?: QuoteBoardStage }>();
+  const [quoteSelection, setQuoteSelection] = useState<{ card: BoardCard; name: string }>();
+  const quoteSelectionDialog = useRef<HTMLDialogElement>(null);
   const [folderSummaries, setFolderSummaries] = useState<Record<string, FolderSummary>>({});
   const queueDrawer = useRef<HTMLDetailsElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -74,6 +88,10 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
   const [podPdr, setPodPdr] = useState("");
   const requests = visiblePendingQuotes(store, user).filter((quote) => !quote.trashedAt);
   const boardPracticeIds = kanban ? requests.map((quote) => quote.id).sort().join(",") : "";
+  useEffect(() => {
+    if (quoteSelection && !quoteSelectionDialog.current?.open) quoteSelectionDialog.current?.showModal();
+  }, [quoteSelection]);
+
   useEffect(() => {
     if (!boardPracticeIds) return;
     let active = true;
@@ -294,26 +312,26 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         const [{ practice: quote, supplier, offerName }] = card.supplies;
         const name = `${quote.firstName} ${quote.lastName}`.trim() || "Cliente senza nome";
         const logo = stage !== "in_coda" && supplier ? supplierLogos[supplier] : undefined;
-        const address = folderSummaries[quote.id]?.address;
+        const addressLines = boardAddressLines(folderSummaries[quote.id]?.address);
+        const hasPair = card.supplies.length > 1;
+        const editLabel = `${hasPair || offerName ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`;
         const moveLabel = `Sposta pratica di ${name}`;
         const incompleteFolder = !folderIsComplete(card.supplies.map((item) => item.practice), folderSummaries, card.supplies.some((item) => signedStages.includes(item.stage)),
           new Set(card.supplies.filter((item) => hasQuoteCte(item.cteAttachment)).map((item) => item.practice.id)));
         return <li className="quote-board-card" key={quote.id}>
           <div className="quote-board-card-header">
-            <div className="quote-board-customer">
-              <h3>{name}</h3>
-              {stage !== "in_coda" && <small>{address || "Indirizzo da inserire"}</small>}
-            </div>
+            <h3>{name}</h3>
             <div className="quote-board-actions">
               <button className={`icon-button quote-board-icon${incompleteFolder ? " quote-board-folder-empty" : ""}`} type="button" disabled={saving}
                 title={incompleteFolder ? "Cartella cliente · documenti o dati mancanti" : "Cartella cliente completa"}
                 aria-label={`Apri cartella cliente di ${name}`} aria-haspopup="dialog" onClick={() => setDocumentPractice(card)}>
                 <Folder size={15} aria-hidden="true" />
               </button>
-              {card.supplies.length === 1 && <button className="icon-button quote-board-icon" type="button" disabled={saving} title={`${offerName ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`}
-                aria-label={`${offerName ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`} onClick={() => onPrepare(quote)}>
+              <button className="icon-button quote-board-icon" type="button" disabled={saving} title={editLabel}
+                aria-label={editLabel} aria-haspopup={hasPair ? "dialog" : undefined}
+                onClick={() => hasPair ? setQuoteSelection({ card, name }) : onPrepare(quote)}>
                 <Pencil size={14} aria-hidden="true" />
-              </button>}
+              </button>
               <div className="icon-button quote-board-icon quote-board-move" title={moveLabel}>
                 <ArrowLeftRight size={14} aria-hidden="true" />
                 <select aria-label={moveLabel} value={stage} disabled={saving} onChange={(event) => void moveCard(card, event.target.value as QuoteBoardStage)}>
@@ -322,15 +340,14 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
               </div>
             </div>
           </div>
+          {stage !== "in_coda" && <small className="quote-board-address">
+            {addressLines.map((line, index) => <span key={index}>{line}</span>)}
+          </small>}
           <div className="quote-board-meta">
             {card.supplies.map(({ practice: item }) => {
               const commodity = item.commodity === "luce" ? "Luce" : "Gas";
               const Icon = item.commodity === "luce" ? Zap : Flame;
-              return card.supplies.length === 1
-                ? <span key={item.id} className="quote-board-commodity" data-commodity={item.commodity} role="img" aria-label={commodity} title={commodity}><Icon size={15} aria-hidden="true" /></span>
-                : <button key={item.id} className="quote-board-commodity quote-board-supply-link" data-commodity={item.commodity}
-                  type="button" disabled={saving} aria-label={`Modifica preventivo ${commodity} di ${name}`} title={`Modifica preventivo ${commodity}`}
-                  onClick={() => onPrepare(item)}><Icon size={15} aria-hidden="true" /></button>;
+              return <span key={item.id} className="quote-board-commodity" data-commodity={item.commodity} role="img" aria-label={commodity} title={commodity}><Icon size={15} aria-hidden="true" /></span>;
             })}
             {stage !== "in_coda" && <span>{quote.customerType === "RES" ? "Residenziale" : "Business"}</span>}
             {logo && <Image className="quote-board-logo" src={logo.src} width={logo.width} height={logo.height} alt={logo.name} title={offerName} />}
@@ -355,6 +372,21 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
 
   return (
     <section className={requestToEdit ? "quote-board-request print-hidden" : `panel pending-quotes-panel print-hidden${kanban ? " quote-board-panel" : ""}`} aria-label={kanban ? "Kanban pratiche" : requestToEdit ? "Dati pratica" : undefined} aria-labelledby={kanban || requestToEdit ? undefined : "pending-quotes-title"}>
+      {quoteSelection && <dialog ref={quoteSelectionDialog} className="panel saved-quote-dialog quote-board-quote-dialog"
+        aria-labelledby="quote-board-quote-title" onClose={() => setQuoteSelection(undefined)}>
+        <h2 id="quote-board-quote-title">Modifica preventivo</h2>
+        <p>{quoteSelection.name}</p>
+        <div className="operations-actions">
+          {quoteSelection.card.supplies.map(({ practice }) => {
+            const Icon = practice.commodity === "luce" ? Zap : Flame;
+            return <button key={practice.id} className="primary-button" type="button" onClick={() => {
+              quoteSelectionDialog.current?.close();
+              onPrepare(practice);
+            }}><Icon size={16} aria-hidden="true" /> {practice.commodity === "luce" ? "Luce" : "Gas"}</button>;
+          })}
+          <button className="secondary-button" type="button" onClick={() => quoteSelectionDialog.current?.close()}>Annulla</button>
+        </div>
+      </dialog>}
       {documentPractice && <CustomerDocumentsDialog key={documentPractice.supplies[0].practice.id} supplies={documentPractice.supplies} user={user}
         showSigned={Boolean(documentPractice.target || documentPractice.supplies.some((item) => signedStages.includes(item.stage)))}
         pendingStage={documentPractice.target} onClose={() => setDocumentPractice(undefined)}
