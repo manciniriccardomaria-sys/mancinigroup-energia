@@ -12,6 +12,7 @@ import {
   writeBatch
 } from "firebase/firestore";
 import { createDefaultClientStore, normalizeStore } from "./client-store";
+import { quoteBoardStage } from "./pending-quotes";
 import type { AccessProfile, StoreData } from "./types";
 
 const STORE_ROOT = "appData";
@@ -294,8 +295,13 @@ export async function writeFirestoreStore(db: Firestore, previous: StoreData, ne
   const previousQuotes = new Map(previous.energyQuotes.map((quote) => [quote.id, quote]));
   const replacingQuote = operations.some((operation) => operation.type === "set" && operation.collectionKey === "energyQuotes"
     && Boolean(operation.value.updatedAt) && previousQuotes.has(operation.id));
-  if (replacingQuote) {
-    const previousRequests = new Map(previous.pendingEnergyQuotes.map((quote) => [quote.id, quote]));
+  const previousRequests = new Map(previous.pendingEnergyQuotes.map((quote) => [quote.id, quote]));
+  const editingQueuedRequest = operations.some((operation) => {
+    if (operation.type !== "set" || operation.collectionKey !== "pendingEnergyQuotes") return false;
+    const request = previousRequests.get(operation.id);
+    return request && quoteBoardStage(request) === "in_coda";
+  });
+  if (replacingQuote || editingQueuedRequest) {
     await runTransaction(db, async (transaction) => {
       const writes = operations.map((operation) => ({
         operation,
