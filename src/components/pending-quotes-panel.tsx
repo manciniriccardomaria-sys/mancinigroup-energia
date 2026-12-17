@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { ArrowLeftRight, Calculator, ClipboardList, Flame, Folder, FolderOpen, Paperclip, Pencil, Plus, Search, Zap } from "lucide-react";
+import { ArrowLeftRight, Calculator, ClipboardList, Flame, Folder, FolderOpen, Pencil, Plus, Search, Zap } from "lucide-react";
 import { formatDate, normalizePodPdr } from "@/lib/normalize";
 import { hasCustomerFiles, hasSignedDocuments, readCustomerDocuments, stageRequiresSignatures } from "@/lib/customer-documents";
 import type { ManagedOffer } from "@/lib/offers";
@@ -185,7 +185,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         const CommodityIcon = quote.commodity === "luce" ? Zap : Flame;
         const editLabel = `${saved ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`;
         const moveLabel = `Sposta pratica di ${name}`;
-        const emptyFolder = folderHasFiles[quote.id] === false;
+        const emptyFolder = !quote.attachments?.length && folderHasFiles[quote.id] === false;
         return <li className="quote-board-card" key={quote.id}>
           <div className="quote-board-card-header">
             <h3>{name}</h3>
@@ -214,10 +214,6 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
             {quote.dueDate && <span>Entro il {formatDate(quote.dueDate)}</span>}
             {quote.driveFolderUrl && <a className="quote-board-drive" href={quote.driveFolderUrl} target="_blank" rel="noopener noreferrer" aria-label="Cartella Drive" title="Cartella Drive"><FolderOpen size={15} aria-hidden="true" /></a>}
           </div>
-          {quote.attachments?.length ? <details className="quote-board-attachments">
-            <summary title="Allegati"><Paperclip size={14} aria-hidden="true" /> {quote.attachments.length}<span className="visually-hidden">{quote.attachments.length === 1 ? " allegato" : " allegati"}</span></summary>
-            <QuoteBillAttachments quote={quote} />
-          </details> : null}
         </li>;
       })}
     </ul>;
@@ -260,9 +256,11 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
           <label>Cognome<input name="lastName" required defaultValue={current?.lastName} /></label>
           <label>Fornitura<select name="commodity" disabled={Boolean(current?.convertedCustomerId)} defaultValue={current?.commodity ?? "luce"}><option value="luce">Luce</option><option value="gas">Gas</option></select></label>
           <label>Tipologia cliente<select name="customerType" defaultValue={current?.customerType ?? "RES"}><option value="RES">Residenziale</option><option value="BUS">Business</option></select></label>
-          <label className="pending-quote-notes">Allegati<input name="bills" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setError(""); }} /><small>Fino a 5 file PDF, JPG, PNG o WebP, massimo 10 MB ciascuno.</small></label>
-          {files.length > 0 && <p className="pending-quote-notes">Da caricare: {files.map((file) => file.name).join(", ")}</p>}
-          {current?.attachments?.length ? <div className="pending-quote-notes"><p>Bollette già caricate</p><QuoteBillAttachments quote={current} /></div> : null}
+          {!kanban && !requestToEdit && <>
+            <label className="pending-quote-notes">Allegati<input name="bills" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setError(""); }} /><small>Fino a 5 file PDF, JPG, PNG o WebP, massimo 10 MB ciascuno.</small></label>
+            {files.length > 0 && <p className="pending-quote-notes">Da caricare: {files.map((file) => file.name).join(", ")}</p>}
+            {current?.attachments?.length ? <div className="pending-quote-notes"><p>Bollette già caricate</p><QuoteBillAttachments quote={current} /></div> : null}
+          </>}
           {(kanban || requestToEdit) && <label className="pending-quote-notes">Link alla cartella Google Drive<input name="driveFolderUrl" type="url" defaultValue={current?.driveFolderUrl} /></label>}
           <details className="pending-quote-notes" open={!kanban && !requestToEdit}>
             <summary>Altri dati</summary>

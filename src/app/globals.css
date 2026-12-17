@@ -520,10 +520,7 @@ textarea:focus {
 .quote-board-move { position: relative; }
 .quote-board-move select { position: absolute; inset: 0; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 .quote-board-move:has(select:disabled) { opacity: .5; }
-.quote-board-attachments > summary, .quote-board-drive { display: inline-flex; align-items: center; gap: 3px; color: var(--green-dark); cursor: pointer; }
-.quote-board-attachments > summary { font-size: .75rem; }
-.quote-board-attachments .quote-bill-list { min-width: 0; margin-top: 4px; }
-.quote-board-attachments .quote-bill-list button { min-height: 30px; padding: 4px 6px; font-size: .75rem; }
+.quote-board-drive { display: inline-flex; align-items: center; gap: 3px; color: var(--green-dark); cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .quote-board-drawer { margin-top: 8px; }
 .quote-board-queue { margin: 0 0 8px; }

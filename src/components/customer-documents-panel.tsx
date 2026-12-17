@@ -35,13 +35,14 @@ export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, 
     (slot !== "companyRegister" || practice.customerType === "BUS" || current?.files?.companyRegister));
   const signedSlots = signedDocumentSlots.filter((slot) => showSigned || current?.files?.[slot]);
   const slots = [...regularSlots, ...signedSlots];
+  const previousBills = practice.attachments ?? [];
   const signaturesReady = Boolean(current && hasSignedDocuments(current));
   const savedContacts = current && [
     ["Email", current.email],
     ["Numero telefonico", current.phone ?? practice.phone],
     ["IBAN", current.iban]
   ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join("\n");
-  const hasSavedContent = Boolean(savedContacts || slots.some((slot) => current?.files?.[slot]));
+  const hasSavedContent = Boolean(savedContacts || previousBills.length || slots.some((slot) => current?.files?.[slot]));
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -101,16 +102,21 @@ export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, 
     } finally { setBusy(false); }
   }
 
+  function renderDownload(file: QuoteBillAttachment, label: string, practiceId?: string) {
+    return <button key={file.id} className="secondary-button" type="button" title={file.originalName} aria-label={`Scarica ${label}`} onClick={() => {
+      setError("");
+      void downloadQuoteBill(file, customerName, practiceId).catch(() => setError("Impossibile scaricare il documento."));
+    }}><Download size={15} aria-hidden="true" /><span>{file.originalName}</span></button>;
+  }
+
   function renderFile(slot: CustomerDocumentSlot) {
     const label = customerDocumentSlots[slot];
     const file = current?.files?.[slot];
     return <div className="customer-document-field" key={slot}>
       <label>{label}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) =>
         setSelected({ ...selected, [slot]: event.target.files?.[0] })} /></label>
-      {file && <button className="secondary-button" type="button" title={file.originalName} aria-label={`Scarica ${label}`} onClick={() => {
-        setError("");
-        void downloadQuoteBill(file, customerName, practice.id).catch(() => setError("Impossibile scaricare il documento."));
-      }}><Download size={15} aria-hidden="true" /><span>{file.originalName}</span></button>}
+      {file && renderDownload(file, label, practice.id)}
+      {slot === "previousBill" && previousBills.map((bill) => renderDownload(bill, bill.originalName))}
     </div>;
   }
 
@@ -121,12 +127,20 @@ export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, 
       const { strToU8, zipSync } = await import("fflate");
       const entries: Record<string, Uint8Array> = {};
       if (savedContacts) entries["Dati cliente.txt"] = strToU8(`${customerName}\n${savedContacts}\n`);
+      async function addFile(slot: CustomerDocumentSlot, file: QuoteBillAttachment, practiceId?: string) {
+        const label = customerDocumentSlots[slot];
+        const basename = file.originalName.replace(/[/\\]/g, "-");
+        let name = `${label} - ${basename}`;
+        for (let copy = 2; Object.hasOwn(entries, name); copy++) {
+          name = `${label} ${copy} - ${basename}`;
+        }
+        entries[name] = new Uint8Array(await (await readQuoteBill(file, practiceId)).arrayBuffer());
+      }
       for (const slot of slots) {
         const file = current.files?.[slot];
-        if (!file) continue;
-        const name = `${customerDocumentSlots[slot]} - ${file.originalName}`.replace(/[/\\]/g, "-");
-        entries[name] = new Uint8Array(await (await readQuoteBill(file, practice.id)).arrayBuffer());
+        if (file) await addFile(slot, file, practice.id);
       }
+      for (const bill of previousBills) await addFile("previousBill", bill);
       const archive = zipSync(entries, { level: 0 });
       downloadQuoteFile(new Blob([new Uint8Array(archive)], { type: "application/zip" }), `Documenti - ${customerName}.zip`);
     } catch {

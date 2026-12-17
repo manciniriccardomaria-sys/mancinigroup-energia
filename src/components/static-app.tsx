@@ -3396,7 +3396,7 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
   if (preparing) return <>
     <section className={kanban ? "panel quote-board-editor-bar print-hidden" : "panel print-hidden"}>
       <button className="secondary-button" type="button" onClick={() => setPreparingId(undefined)}>{kanban ? "Torna al Kanban" : "Torna ai preventivi"}</button>
-      {kanban ? <button className="secondary-button" type="button" aria-expanded={editingRequest} onClick={() => setEditingRequest((open) => !open)}>Dati pratica e allegati</button> : <>
+      {kanban ? <button className="secondary-button" type="button" aria-expanded={editingRequest} onClick={() => setEditingRequest((open) => !open)}>Dati pratica</button> : <>
         <h2>{`${preparing.firstName} ${preparing.lastName}`.trim() || "Cliente senza nome"}</h2>
         {preparing.notes && <p className="pending-quote-note-cell">{preparing.notes}</p>}
         <QuoteBillAttachments quote={preparing} />
