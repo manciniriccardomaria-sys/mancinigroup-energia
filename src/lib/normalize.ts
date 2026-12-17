@@ -75,3 +75,26 @@ export function parseQuoteUnitPrice(value: string): number | undefined {
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
+
+export function supplyAddressLines(address: string | undefined) {
+  const value = address?.trim();
+  if (!value) return [];
+
+  const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const postalAddress = value.match(/^(.+?)[,;\s]+(\d{5}[,\s]+\p{L}.*)$/su);
+  const localitySeparator = Math.max(value.lastIndexOf(","), value.lastIndexOf(";"));
+  const locality = value.slice(localitySeparator + 1).trim();
+
+  const [street, city] = lines.length > 1
+    ? [lines[0], lines.slice(1).join(" ")]
+    : postalAddress
+      ? [postalAddress[1], postalAddress[2]]
+      : localitySeparator > 0 && /\p{L}/u.test(locality)
+        ? [value.slice(0, localitySeparator), locality]
+        : [value];
+  if (!city) return [street];
+  return [
+    street.replace(/[,;]\s*$/, "").trim(),
+    city.trim().replace(/^(\d{5})[,;]\s*/, "$1 ").replace(/,?\s*\(([A-Z]{2})\)$/i, " $1")
+  ];
+}

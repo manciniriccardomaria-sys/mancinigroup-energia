@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Download, Files, FolderOpen, X } from "lucide-react";
+import { supplyAddressLines } from "@/lib/normalize";
 import { customerDocumentFilename, customerDocumentSlots, propertyTitleLabels, readCustomerDocuments, updateCustomerFolders, type CustomerDocuments, type CustomerDocumentSlot, type PropertyTitle } from "@/lib/customer-documents";
 import { quoteBoardStageLabels } from "@/lib/pending-quotes";
 import { deleteQuoteBill, downloadQuoteFile, readQuoteBill, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
@@ -166,20 +167,21 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     onDocuments(updated);
   }
 
-  function saveContact(key: ContactKey, label: string, input: HTMLInputElement) {
+  function saveContact(key: ContactKey, label: string, input: HTMLInputElement | HTMLTextAreaElement) {
     const value = input.value.trim();
     const original = input.defaultValue;
-    if (input.value === original && !savingCount && !saveErrors[key]) return;
+    if (input.value === original && !saveErrors[key] && (key === "supplyAddress" || !savingCount)) return;
     const normalized = key === "iban" ? value.replace(/\s+/g, "").toUpperCase()
-      : key === "supplyAddress" ? value.replace(/\s+/g, " ") : value;
+      : key === "supplyAddress" ? supplyAddressLines(value).join(", ").replace(/\s+/g, " ") : value;
     const valid = input.validity.valid && (key !== "iban" || !normalized || /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(normalized));
     enqueueSave(key, label, async () => {
       if (!valid) throw new Error(`Controlla il formato del campo ${label}.`);
       const changes = supplies.filter(({ practice: item }) => latestRecords.current[item.id][key] !== normalized)
         .map(({ practice: item }) => ({ id: item.id, changes: { [key]: normalized } }));
       if (changes.length) await saveChanges(changes);
-      if (input.value.trim() === value) input.value = normalized;
-      input.defaultValue = normalized;
+      const displayValue = key === "supplyAddress" ? supplyAddressLines(normalized).join("\n") : normalized;
+      if (input.value.trim() === value) input.value = displayValue;
+      input.defaultValue = displayValue;
     });
   }
 
@@ -327,10 +329,12 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
         : <p role="status">Caricamento…</p>}
     </div> : <form className="customer-documents-body" onSubmit={(event) => {
       event.preventDefault();
-      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) {
+        document.activeElement.blur();
+      }
     }}>
       <fieldset disabled={busy || Boolean(downloading)}>
-        <label>Indirizzo di fornitura<input name="supplyAddress" maxLength={240} placeholder="Via, civico, CAP e comune" defaultValue={address} onBlur={(event) => saveContact("supplyAddress", "Indirizzo di fornitura", event.currentTarget)} /></label>
+        <label>Indirizzo di fornitura<textarea name="supplyAddress" rows={2} maxLength={240} placeholder={"Via e civico\nCAP Comune Provincia"} defaultValue={supplyAddressLines(address).join("\n")} onBlur={(event) => saveContact("supplyAddress", "Indirizzo di fornitura", event.currentTarget)} /></label>
         <fieldset className="customer-documents-property" disabled={savingPropertyTitle}>
           <legend>Titolo sull’immobile</legend>
           {Object.entries(propertyTitleLabels).map(([key, label]) => {

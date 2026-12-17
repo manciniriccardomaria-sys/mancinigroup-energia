@@ -8,7 +8,12 @@ require.extensions[".ts"] = (module, filename) => {
 };
 const { normalizeStore, cloneStore, addEnergyQuoteToStore, importLoadingRecordsToStore } = require("../src/lib/client-store.ts");
 const { savePendingQuote, visiblePendingQuotes, completePendingQuote, pendingQuoteStatus, setPendingQuoteStatus, convertPendingQuote, quoteBoardStage, recordSavedQuoteInBoard, setQuoteBoardStage, setQuoteBoardTrashed, matchingSavedQuotes, replaceSavedQuoteInBoard } = require("../src/lib/pending-quotes.ts");
-const { normalizePodPdr } = require("../src/lib/normalize.ts");
+const { normalizePodPdr, supplyAddressLines } = require("../src/lib/normalize.ts");
+assert.deepEqual(supplyAddressLines("Viale Esempio 99, 70056 Molfetta (BA)"), ["Viale Esempio 99", "70056 Molfetta BA"]);
+assert.deepEqual(supplyAddressLines("Viale Esempio 99 70056 Molfetta BA"), ["Viale Esempio 99", "70056 Molfetta BA"]);
+assert.deepEqual(supplyAddressLines("Via Esempio 22\n70056 Molfetta BA"), ["Via Esempio 22", "70056 Molfetta BA"]);
+assert.deepEqual(supplyAddressLines("Via Esempio 22"), ["Via Esempio 22"]);
+assert.deepEqual(supplyAddressLines(undefined), []);
 const admin = { id: "admin", role: "admin" };
 const agent = { id: "agent", role: "agent", sourceId: "source-agent" };
 const other = { id: "other", role: "frontline", sourceId: "source-other" };

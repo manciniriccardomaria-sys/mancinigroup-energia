@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { ArrowLeftRight, Calculator, ClipboardList, Flame, Folder, FolderOpen, Pencil, Plus, Search, Zap } from "lucide-react";
-import { formatDate, normalizePodPdr } from "@/lib/normalize";
+import { formatDate, normalizePodPdr, supplyAddressLines } from "@/lib/normalize";
 import { folderIsComplete, readCustomerDocuments, stageRequiresSignatures, summarizeCustomerDocuments, type FolderSummary } from "@/lib/customer-documents";
 import type { ManagedOffer } from "@/lib/offers";
 import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, visiblePendingQuotes } from "@/lib/pending-quotes";
@@ -42,18 +42,6 @@ function queuePartner(quote: PendingEnergyQuote, partner?: PendingEnergyQuote) {
 
 function normalizedIdentity(value: string) {
   return value.trim().toLocaleLowerCase("it");
-}
-
-function boardAddressLines(address: string | undefined) {
-  if (!address) return ["Indirizzo da inserire"];
-
-  // A CAP followed by a city also identifies the split in older entries without a comma.
-  const parts = address.match(/^(.+?)[,;\s]+(\d{5}(?!\d)[,\s]+\p{L}.*)$/u);
-  if (parts) return [parts[1].trim(), parts[2].trim()];
-
-  const separator = Math.max(address.lastIndexOf(","), address.lastIndexOf(";"));
-  const locality = address.slice(separator + 1).trim();
-  return separator > 0 && /\p{L}/u.test(locality) ? [address.slice(0, separator).trim(), locality] : [address];
 }
 
 const supplierLogos = {
@@ -312,7 +300,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
         const [{ practice: quote, supplier, offerName }] = card.supplies;
         const name = `${quote.firstName} ${quote.lastName}`.trim() || "Cliente senza nome";
         const logo = stage !== "in_coda" && supplier ? supplierLogos[supplier] : undefined;
-        const addressLines = boardAddressLines(folderSummaries[quote.id]?.address);
+        const addressLines = supplyAddressLines(folderSummaries[quote.id]?.address);
         const hasPair = card.supplies.length > 1;
         const editLabel = `${hasPair || offerName ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`;
         const moveLabel = `Sposta pratica di ${name}`;
@@ -341,7 +329,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
             </div>
           </div>
           {stage !== "in_coda" && <small className="quote-board-address">
-            {addressLines.map((line, index) => <span key={index}>{line}</span>)}
+            {addressLines.length ? addressLines.map((line, index) => <span key={index}>{line}</span>) : "Indirizzo da inserire"}
           </small>}
           <div className="quote-board-meta">
             {card.supplies.map(({ practice: item }) => {
@@ -382,7 +370,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
             return <button key={practice.id} className="primary-button" type="button" onClick={() => {
               quoteSelectionDialog.current?.close();
               onPrepare(practice);
-            }}><Icon size={16} aria-hidden="true" /> {practice.commodity === "luce" ? "Luce" : "Gas"}</button>;
+            }}><Icon size={16} aria-hidden="true" /> Modifica {practice.commodity === "luce" ? "luce" : "gas"}</button>;
           })}
           <button className="secondary-button" type="button" onClick={() => quoteSelectionDialog.current?.close()}>Annulla</button>
         </div>
