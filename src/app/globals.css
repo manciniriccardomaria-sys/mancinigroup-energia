@@ -1428,6 +1428,71 @@ td small {
   gap: 7px;
 }
 
+.customer-directory .customer-directory-heading {
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.app-shell .customer-directory-heading h2 { font-size: 1.1rem; line-height: 1.25; }
+.customer-directory-heading .muted-text { margin-top: 3px; font-size: .79rem; }
+.customer-directory .customer-directory-controls { flex: 1 1 670px; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
+.customer-directory-search, .customer-directory-sort { display: flex; align-items: center; gap: 5px; font-size: .8rem; }
+.customer-directory-search { position: relative; width: min(230px, 100%); }
+.customer-directory-search svg { position: absolute; left: 8px; color: var(--muted); pointer-events: none; }
+.customer-directory-sort select { width: auto; }
+.customer-directory .checkbox-filter-group { gap: 4px; }
+.customer-directory .checkbox-filter { min-height: 34px; padding: 3px 7px; gap: 5px; font-size: .8rem; }
+.customer-directory .checkbox-filter input { min-height: 0; margin: 0; }
+.customer-directory :is(input:not([type="checkbox"]), select, .secondary-button) {
+  min-height: 32px;
+  padding: 4px 7px;
+  font-size: .8rem;
+}
+.customer-directory-controls :is(input:not([type="checkbox"]), select, .secondary-button) { min-height: 34px; }
+.customer-directory .customer-directory-search input { padding-left: 29px; }
+.customer-directory .secondary-button { gap: 5px; white-space: nowrap; }
+.customer-directory .table-wrap:focus-visible { outline: 2px solid #377bcc; outline-offset: -2px; }
+.customer-directory table { min-width: 980px; }
+.customer-directory :is(th, td) { padding: 6px 8px; line-height: 1.35; }
+.customer-directory th { font-size: .71rem; }
+.customer-directory td { font-size: .8rem; }
+.customer-directory td small { margin-top: 2px; font-size: .73rem; }
+.customer-directory td:not(.empty-state):first-child { min-width: 125px; }
+.customer-directory .customer-name-cell { gap: 6px; }
+.customer-directory .customer-name-cell > span:last-child { max-width: 26ch; overflow-wrap: anywhere; }
+.customer-directory .status-dot { width: 8px; height: 8px; }
+.customer-directory-code { white-space: nowrap; }
+.customer-directory-source { min-width: 122px; }
+.customer-directory .customer-phone-editor { min-width: 142px; gap: 4px; }
+.customer-directory .customer-phone-editor .secondary-button { width: 30px; padding: 0; }
+.customer-directory :is(.status-badge, .life-status-badge) { min-height: 20px; padding: 0 6px; font-size: .73rem; }
+.customer-directory .customer-life-state { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; min-width: 150px; }
+.customer-directory .customer-life-state select { width: auto; min-height: 28px; }
+.customer-directory .customer-life-state small { flex-basis: 100%; margin-top: 0; }
+.customer-directory .empty-state { height: 56px; }
+
+@media (max-width: 920px) {
+  .customer-directory .customer-directory-controls { justify-content: flex-start; }
+}
+
+@media (max-width: 720px) {
+  .customer-directory .customer-directory-heading { align-items: flex-start; }
+  .customer-directory-search { width: 100%; }
+  .customer-directory th:first-child,
+  .customer-directory td:not(.empty-state):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: 1px 0 var(--line);
+  }
+  .customer-directory td:not(.empty-state):first-child { background: var(--surface); }
+  .customer-directory .customer-name-cell > span:last-child { max-width: 15ch; }
+}
+
 .life-status-badge {
   width: fit-content;
   display: inline-flex;

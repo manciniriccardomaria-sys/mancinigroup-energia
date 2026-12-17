@@ -31,6 +31,7 @@ import {
   MessageCircle,
   ReceiptText,
   Save,
+  Search,
   SearchCheck,
   ShieldCheck,
   SlidersHorizontal,
@@ -2182,21 +2183,35 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
   }
 
   return (
-    <section className="table-section no-margin">
-      <div className="section-heading">
+    <section className="table-section no-margin customer-directory" aria-labelledby="customer-directory-title">
+      <div className="section-heading customer-directory-heading">
         <div>
-          <p className="eyebrow">Clienti</p>
-          <h2>{isPersonalUser(user) ? "Il tuo portafoglio clienti" : "Clienti e fonti"}</h2>
+          <h2 id="customer-directory-title">{isPersonalUser(user) ? "Il tuo portafoglio clienti" : "Clienti e fonti"}</h2>
           <p className="muted-text">
-            {isPersonalUser(user) ? "Dati e stato dei clienti collegati alla tua fonte" : "Tracking sugli ultimi 2 mesi disponibili"}:
-            {" "}{activeCustomersCount} attivi e {exitedCustomersCount} usciti.
+            {activeCustomersCount} {activeCustomersCount === 1 ? "attivo" : "attivi"} · {exitedCustomersCount} {exitedCustomersCount === 1 ? "uscito" : "usciti"}
+            {!isPersonalUser(user) && " · Ultimi 2 mesi disponibili"}
           </p>
         </div>
-        <div className="section-actions">
-          <button className="secondary-button" type="button" onClick={exportCustomers} disabled={rows.length === 0} title="Esporta i clienti visualizzati, rispettando ricerca, filtri e ordinamento">
-            <Download size={18} /> Esporta Excel ({rows.length})
-          </button>
-          <div className="checkbox-filter-group" aria-label="Filtro stato clienti">
+        <div className="section-actions customer-directory-controls">
+          <label className="customer-directory-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Ricerca clienti"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Nome, POD/PDR, tel., fonte"
+            />
+          </label>
+          <label className="customer-directory-sort">
+            Ordina
+            <select value={sortKey} onChange={(event) => setSortKey(event.target.value as typeof sortKey)}>
+              <option value="name">Nome / cognome</option>
+              <option value="source">Fonte</option>
+              <option value="value">Valore cliente</option>
+            </select>
+          </label>
+          <div className="checkbox-filter-group" role="group" aria-label="Filtro stato clienti">
             <label className="checkbox-filter">
               <input
                 checked={showActiveCustomers}
@@ -2214,30 +2229,17 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
               Usciti
             </label>
           </div>
-          <label className="table-filter-control">
-            Ricerca
-            <input
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Nome, POD/PDR, telefono o fonte"
-            />
-          </label>
-          <label className="table-filter-control">
-            Ordina
-            <select value={sortKey} onChange={(event) => setSortKey(event.target.value as typeof sortKey)}>
-              <option value="name">Nome / cognome</option>
-              <option value="source">Fonte</option>
-              <option value="value">Valore cliente</option>
-            </select>
-          </label>
+          <button className="secondary-button" type="button" onClick={exportCustomers} disabled={rows.length === 0} title="Esporta i clienti visualizzati, rispettando ricerca, filtri e ordinamento">
+            <Download size={15} aria-hidden="true" /> Esporta Excel ({rows.length})
+          </button>
         </div>
       </div>
       {exportError && <div className="alert error" role="alert">{exportError}</div>}
-      <div className="table-wrap">
+      <div className="table-wrap" role="region" aria-label="Tabella clienti" tabIndex={0}>
         <table>
           <thead>
             <tr>
-              <th>Cliente</th>
+              <th scope="col">Cliente</th>
               <th>Telefono</th>
               <th>POD/PDR</th>
               <th>Tipologia</th>
@@ -2269,7 +2271,7 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
                     } />
                   )}
                 </td>
-                <td>{customer.podPdr}
+                <td className="customer-directory-code">{customer.podPdr}
                   {user.role === "admin" && customer.commodity !== "non_definito" && (
                     <small><a href={`/agency-commissions/?customer=${encodeURIComponent(customer.id)}`}>Pratica agenzia</a></small>
                   )}
@@ -2277,12 +2279,13 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
                 <td>
                   <span className={`status-badge ${customer.commodity}`}>{commodityLabels[customer.commodity]}</span>
                 </td>
-                <td>{fiscalId ?? "-"}</td>
-                <td>
+                <td className="customer-directory-code">{fiscalId ?? "-"}</td>
+                <td className="customer-directory-source">
                   {isPersonalUser(user) ? (
                     <strong>{source?.name ?? "-"}</strong>
                   ) : (
                     <select
+                      aria-label={`Fonte di ${customer.name}`}
                       value={customer.sourceId}
                       onChange={(event) =>
                         void mutateStore(
@@ -2307,6 +2310,22 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
                 <td>
                   <div className="customer-life-state">
                     <span className={`life-status-badge ${lifeStatus}`}>{lifeStatus === "attivo" ? "Attivo" : "Uscito"}</span>
+                    {!isPersonalUser(user) && (
+                      <select
+                        aria-label={`Stato di ${customer.name}`}
+                        value={customer.status}
+                        onChange={(event) =>
+                          void mutateStore(
+                            (draft) => setCustomerStatusInStore(draft, customer.id, event.target.value as CustomerStatus),
+                            "Stato cliente aggiornato."
+                          )
+                        }
+                      >
+                        <option value="attivo">Attivo</option>
+                        <option value="in_lavorazione">In lavorazione</option>
+                        <option value="cessato">Cessato</option>
+                      </select>
+                    )}
                     <small>
                       {isPersonalUser(user)
                         ? practiceStatus || (customer.status === "cessato" ? "Chiuso" : "Stato gestionale")
@@ -2317,21 +2336,6 @@ function CustomersView({ store, user, mutateStore, onOpenTicket }: ViewProps & {
                             : "Non ancora nei margini"}
                     </small>
                   </div>
-                  {!isPersonalUser(user) && (
-                    <select
-                      value={customer.status}
-                      onChange={(event) =>
-                        void mutateStore(
-                          (draft) => setCustomerStatusInStore(draft, customer.id, event.target.value as CustomerStatus),
-                          "Stato cliente aggiornato."
-                        )
-                      }
-                    >
-                      <option value="attivo">Attivo</option>
-                      <option value="in_lavorazione">In lavorazione</option>
-                      <option value="cessato">Cessato</option>
-                    </select>
-                  )}
                 </td>
                 <td>
                   <strong>{entryInfo.label}</strong>
