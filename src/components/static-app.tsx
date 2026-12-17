@@ -1166,7 +1166,7 @@ function AppChrome({
 }) {
   const currentPage = navItems.find((item) => item.view === view);
   const operativo = user.role === "operativo";
-  const pageTitle = view === "dashboard" && operativo ? "Kanban pratiche" : currentPage?.label;
+  const pageTitle = currentPage?.label;
   const primaryViews: StaticView[] = operativo
     ? ["dashboard", "call-calendar", "customers", "saved-quotes", "preventivatore"]
     : ["dashboard", "caricamenti", "call-calendar", "saved-quotes", "preventivatore"];

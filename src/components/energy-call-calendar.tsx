@@ -72,8 +72,12 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
 
   return <section className="panel energy-call-calendar">
     <div className="panel-heading"><div><h2>{ENERGY_CALL_CAMPAIGN}</h2>
-      <p className="muted-text">Chiamate a due mesi dall’inizio del rapporto. Sabato al venerdì, domenica al lunedì. Sono incluse le scadenze dal {formatDate(ENERGY_CALL_TRACKING_START)}.</p></div>
-      <span className="status-badge">{trackedCalls.length} clienti</span></div>
+      <details className="energy-call-guide">
+        <summary>Come funziona il calendario</summary>
+        <p>Chiamate a due mesi dall’inizio del rapporto. Quelle di sabato passano al venerdì, quelle di domenica al lunedì. Sono incluse le scadenze dal {formatDate(ENERGY_CALL_TRACKING_START)}.</p>
+        <p>Le chiamate compaiono nella data prevista e nelle date delle azioni registrate. I richiami sono visibili anche nella nuova data. Le chiamate arretrate ancora aperte compaiono anche oggi.</p>
+      </details></div>
+      <span className="status-badge">{trackedCalls.length} {trackedCalls.length === 1 ? "cliente" : "clienti"}</span></div>
     <details className="energy-call-import"><summary><Upload size={17} /> Importa / aggiorna report clienti</summary>
       <p className="muted-text">Usa il report con “Iniz. Rapp.” in colonna I. Ogni cliente genera una chiamata; gli aggiornamenti conservano esiti, note e richiami. I clienti assenti dal nuovo report restano nello storico.</p>
       <label>Report Excel<input type="file" accept=".xlsx,.xls" disabled={busy} onChange={(event) => void readReport(event.target.files?.[0])} /></label>
@@ -84,9 +88,11 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
     {error && <p className="alert error" role="alert">{error}</p>}
     <div className="energy-call-layout">
       <aside className="energy-call-sidebar">
-        <div className="energy-call-month"><button className="icon-button" aria-label="Mese precedente" onClick={() => setMonth(addCalendarMonths(month, -1))}><ChevronLeft /></button>
+        <div className="energy-call-month"><button type="button" className="icon-button" aria-label="Mese precedente" onClick={() => setMonth(addCalendarMonths(month, -1))}><ChevronLeft size={17} aria-hidden="true" /></button>
           <h3>{displayDay(month, { month: "long", year: "numeric" })}</h3>
-          <button className="icon-button" aria-label="Mese successivo" onClick={() => setMonth(addCalendarMonths(month, 1))}><ChevronRight /></button></div>
+          <button type="button" className="icon-button" aria-label="Mese successivo" onClick={() => setMonth(addCalendarMonths(month, 1))}><ChevronRight size={17} aria-hidden="true" /></button>
+          <button type="button" className="secondary-button energy-call-today" onClick={goToday}>Oggi</button>
+        </div>
         <div className="energy-call-days" aria-label="Calendario mensile">
           {["L", "M", "M", "G", "V", "S", "D"].map((day, index) => <span className="energy-call-weekday" key={index}>{day}</span>)}
           {days.map((date) => <button key={date} type="button" className={`energy-call-day${date.slice(0, 7) !== month.slice(0, 7) ? " outside-month" : ""}${date === selectedDate && !showConverted ? " selected" : ""}${date === today ? " today" : ""}`}
@@ -94,17 +100,17 @@ export function EnergyCallCalendar({ store, user, mutateStore }: Props) {
             aria-pressed={date === selectedDate && !showConverted} onClick={() => { setSelectedDate(date); setShowConverted(false); }}>
             <span>{Number(date.slice(8))}</span>{counts.has(date) && <small>{counts.get(date)}</small>}</button>)}
         </div>
-        <button className="secondary-button" onClick={goToday}>Vai a oggi</button>
-        <button className="energy-call-summary overdue" onClick={goToday}><Clock3 size={21} /><span><strong>{overdue} arretrate</strong><small>Visibili selezionando oggi</small></span></button>
-        <button className="energy-call-summary converted" onClick={() => setShowConverted((value) => !value)} aria-pressed={showConverted}><span><strong>{converted.length} contratti attivati</strong><small>Mostra la lista</small></span><ChevronRight size={20} /></button>
+        <div className="energy-call-summary-grid">
+          <button type="button" className="energy-call-summary overdue" onClick={goToday}><Clock3 size={16} aria-hidden="true" /><strong>{overdue} {overdue === 1 ? "arretrata" : "arretrate"}</strong></button>
+          <button type="button" className="energy-call-summary converted" onClick={() => setShowConverted((value) => !value)} aria-pressed={showConverted}><strong>{converted.length} {converted.length === 1 ? "contratto attivato" : "contratti attivati"}</strong><ChevronRight size={15} aria-hidden="true" /></button>
+        </div>
       </aside>
       <div className="energy-call-detail">
-        <div className="energy-call-filters"><div><h3>{showConverted ? "Contratti attivati" : displayDay(selectedDate, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3><p className="muted-text">{selectedCalls.length} chiamate mostrate</p></div>
+        <div className="energy-call-filters"><div><h3>{showConverted ? "Contratti attivati" : displayDay(selectedDate, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3><p className="muted-text">{selectedCalls.length} {selectedCalls.length === 1 ? "chiamata mostrata" : "chiamate mostrate"}</p></div>
           <label>Cerca cliente<input type="search" placeholder="Nome, telefono o codice fiscale" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <label>Esito<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="tutti">Tutti gli esiti</option>{Object.entries(energyCallStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Fonte<select value={source} onChange={(event) => setSource(event.target.value)}><option value="">Tutte le fonti</option>{sources.map((value) => <option key={value} value={value}>{energyCallSourceLabel(value)}</option>)}</select></label>
         </div>
-        <p className="muted-text energy-call-history-hint">Le chiamate restano nella data prevista e nelle date delle azioni registrate. I richiami compaiono anche nella nuova data; le chiamate ancora aperte e scadute sono visibili oggi.</p>
         {!selectedCalls.length && <div className="empty-state">{store.energyCalls.length ? "Nessuna chiamata per questa selezione." : "Importa il report clienti per popolare il calendario."}</div>}
         <div className="energy-call-list">{selectedCalls.map((call) => <EnergyCallCard key={call.id} call={call} today={today} user={user} mutateStore={mutateStore} />)}</div>
       </div>
@@ -149,10 +155,14 @@ function EnergyCallCard({ call, today, user, mutateStore }: { call: EnergyCall; 
       <select className="status-badge energy-call-status" aria-label={`Esito chiamata per ${call.customerName}`} value={status} disabled={saving} onChange={(event) => changeStatus(event.target.value as EnergyCallStatus)}>
         {Object.entries(energyCallStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
-      {overdue && <span className="energy-call-overdue-label">Arretrata · {formatDate(effectiveCallDate(call))}</span>}</div>
+      {overdue && <span className="energy-call-overdue-label">Arretrata · {formatDate(effectiveCallDate(call))}</span>}
+      <div className="energy-call-phones">
+        {[call.phone, call.alternatePhone].filter(Boolean).map((phone, index) => <a className="primary-button" href={`tel:${phone.replace(/[^+\d]/g, "")}`} key={index}><Phone size={15} aria-hidden="true" /> {phone}</a>)}
+        {!call.phone && <span className="muted-text">Telefono non presente nel report</span>}
+      </div>
+    </div>
     <div className="energy-call-metadata"><span><strong>Data prevista:</strong> {formatDate(call.dueDate)}</span><span><strong>Inizio rapporto:</strong> {formatDate(call.relationshipStartDate)}</span><span><strong>Fonte:</strong> {energyCallSourceLabel(call.source)}</span>
       <span><strong>CF / P. IVA:</strong> {call.fiscalCode}</span>{call.relationshipEndDate && <span><strong>Fine rapporto:</strong> {formatDate(call.relationshipEndDate)}</span>}</div>
-    <div className="energy-call-phones">{[call.phone, call.alternatePhone].filter(Boolean).map((phone, index) => <a className="primary-button" href={`tel:${phone.replace(/[^+\d]/g, "")}`} key={index}><Phone size={18} /> {phone}</a>)}{!call.phone && <span className="muted-text">Telefono non presente nel report</span>}</div>
     {status === "da_richiamare" && <form className="energy-call-callback" onSubmit={(event) => { event.preventDefault(); void saveStatus(status, callbackDate); }}>
       <label>Data richiamo<input type="date" min={today} required value={callbackDate} disabled={saving} onChange={(event) => setEditedCallbackDate(event.target.value)} /></label>
       <button className="primary-button" disabled={saving || (call.status === status && callbackDate === call.callbackDate)} type="submit">{saving ? "Salvataggio…" : "Salva richiamo"}</button>
