@@ -507,9 +507,12 @@ textarea:focus {
 }
 .quote-board-card-header { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .quote-board-card h3 { min-width: 0; margin: 0; font-size: .875rem; line-height: 1.2; }
+.quote-board-customer { min-width: 0; }
+.quote-board-customer small { display: block; margin-top: 2px; color: var(--muted); font-size: .72rem; line-height: 1.3; }
 .quote-board-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; color: var(--muted); font-size: .75rem; }
 .quote-board-commodity { display: inline-flex; color: #825110; }
 .quote-board-commodity[data-commodity="gas"] { color: #bd4926; }
+.quote-board-supply-link { display: inline-grid; place-items: center; min-width: 25px; min-height: 25px; padding: 3px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
 .quote-board-logo { display: block; width: auto; height: auto; max-width: 58px; max-height: 17px; object-fit: contain; }
 .quote-board-offer { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quote-board-empty { margin: 7px 2px 0; color: var(--muted); font-size: .78rem; }
@@ -544,6 +547,8 @@ textarea:focus {
 .customer-document-field .secondary-button { margin-top: 4px; }
 .customer-document-field .secondary-button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .customer-documents-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.customer-documents-postal { justify-self: start; min-height: 30px; }
+.customer-documents-postal input { min-height: 0; margin: 0; }
 .customer-documents-signatures { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
 .customer-documents-signatures h3 { margin: 0; font-size: .9rem; }
 

@@ -170,9 +170,24 @@ service cloud.firestore {
     }
 
     match /appData/pendingEnergyQuotes/items/{documentId} {
-      function signedFileReady(fileId) {
+      function signedFileReady(practiceId, fileId) {
         return fileId is string && fileId.size() > 0 &&
-          get(/databases/$(database)/documents/customerDocuments/$(documentId)/files/$(fileId)).data.ready == true;
+          get(/databases/$(database)/documents/customerDocuments/$(practiceId)/files/$(fileId)).data.ready == true;
+      }
+
+      function pairedPdaReady(folder, pairId) {
+        let partner = getAfter(/databases/$(database)/documents/appData/pendingEnergyQuotes/items/$(pairId)).data;
+        let otherFolder = get(/databases/$(database)/documents/customerDocuments/$(pairId)).data;
+        let current = request.resource.data;
+        return partner.pairedPracticeId == documentId &&
+          partner.boardStage == current.boardStage &&
+          partner.commodity != current.commodity && partner.customerType == current.customerType &&
+          (partner.firstName + ' ' + partner.lastName).trim().lower() ==
+            (current.firstName + ' ' + current.lastName).trim().lower() &&
+          partner.get('sourceId', '') == current.get('sourceId', '') &&
+          folder.get('supplyAddress', '').size() > 0 &&
+          otherFolder.get('supplyAddress', '').lower() == folder.supplyAddress.lower() &&
+          signedFileReady(pairId, otherFolder.files.get('signedPda', {}).get('id', ''));
       }
 
       function canEnterBoardStage() {
@@ -181,9 +196,11 @@ service cloud.firestore {
       }
 
       function hasSignedDocuments() {
-        let files = get(/databases/$(database)/documents/customerDocuments/$(documentId)).data.files;
-        return signedFileReady(files.get('signedCte', {}).get('id', '')) &&
-          signedFileReady(files.get('signedPda', {}).get('id', ''));
+        let folder = get(/databases/$(database)/documents/customerDocuments/$(documentId)).data;
+        let pairId = request.resource.data.get('pairedPracticeId', '');
+        return signedFileReady(documentId, folder.files.get('signedCte', {}).get('id', '')) &&
+          (signedFileReady(documentId, folder.files.get('signedPda', {}).get('id', '')) ||
+            (pairId is string && pairId.size() > 0 && pairId != documentId && pairedPdaReady(folder, pairId)));
       }
 
       allow read: if hasFullDataAccess() || (isPersonalProfile() && resource.data.createdBy == access().id);
@@ -216,10 +233,12 @@ service cloud.firestore {
 
       function validCustomerDocuments() {
         let data = request.resource.data;
-        return data.keys().hasOnly(['email', 'phone', 'iban', 'files']) &&
+        return data.keys().hasOnly(['email', 'phone', 'iban', 'supplyAddress', 'postalPayment', 'files']) &&
           data.get('email', '') is string && data.get('email', '').size() <= 254 &&
           data.get('phone', '') is string && data.get('phone', '').size() <= 50 &&
           data.get('iban', '') is string && data.get('iban', '').size() <= 34 &&
+          data.get('supplyAddress', '') is string && data.get('supplyAddress', '').size() <= 240 &&
+          data.get('postalPayment', false) is bool &&
           data.files is map &&
           data.files.keys().hasOnly(['identity', 'previousBill', 'cte', 'contract', 'companyRegister', 'signedCte', 'signedPda']);
       }

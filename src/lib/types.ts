@@ -176,6 +176,7 @@ export type PendingEnergyQuote = {
   completedQuoteId?: string;
   status?: PendingQuoteStatus;
   boardStage?: QuoteBoardStage;
+  pairedPracticeId?: string;
   trashedAt?: string;
   driveFolderUrl?: string;
   attachments?: QuoteBillAttachment[];

@@ -2,7 +2,7 @@
 
 import { doc, getDoc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { firebaseDb, hasFirebaseClientConfig } from "./firebase-client";
-import type { QuoteBillAttachment, QuoteBoardStage } from "./types";
+import type { PendingEnergyQuote, QuoteBillAttachment, QuoteBoardStage } from "./types";
 
 export const customerDocumentSlots = {
   identity: "Documento di identità",
@@ -19,13 +19,57 @@ export type CustomerDocuments = {
   email?: string;
   phone?: string;
   iban?: string;
+  supplyAddress?: string;
+  postalPayment?: boolean;
   files?: Partial<Record<CustomerDocumentSlot, QuoteBillAttachment>>;
 };
 
-export const signedDocumentSlots = ["signedCte", "signedPda"] as const;
 export const stageRequiresSignatures = (stage: QuoteBoardStage) => stage === "firmati" || stage === "caricati";
-export const hasSignedDocuments = (documents: CustomerDocuments) => signedDocumentSlots.every((slot) => Boolean(documents.files?.[slot]?.id));
-export const hasCustomerFiles = (documents: CustomerDocuments) => Object.values(documents.files ?? {}).some((file) => Boolean(file?.id));
+export type FolderSummary = {
+  address: string;
+  email: boolean;
+  phone: boolean;
+  payment: boolean;
+  files: CustomerDocumentSlot[];
+};
+
+export function summarizeCustomerDocuments(documents: CustomerDocuments): FolderSummary {
+  return {
+    address: documents.supplyAddress?.trim() ?? "",
+    email: Boolean(documents.email?.trim()),
+    phone: Boolean(documents.phone?.trim()),
+    payment: Boolean(documents.iban?.trim() || documents.postalPayment),
+    files: (Object.keys(customerDocumentSlots) as CustomerDocumentSlot[]).filter((slot) => Boolean(documents.files?.[slot]?.id))
+  };
+}
+
+export function folderIsComplete(practices: PendingEnergyQuote[], summaries: Record<string, FolderSummary>, showSigned: boolean) {
+  const entries = practices.map((practice) => [practice, summaries[practice.id]] as const);
+  const has = (slot: CustomerDocumentSlot) => entries.some(([, summary]) => summary?.files.includes(slot));
+  return entries.every(([practice, summary]) => summary?.address &&
+    (summary.files.includes("previousBill") || practice.attachments?.length) &&
+    summary.files.includes("cte") && (!showSigned || summary.files.includes("signedCte"))) &&
+    entries.some(([practice, summary]) => summary?.phone || practice.phone?.trim()) &&
+    entries.some(([, summary]) => summary?.email) && entries.some(([, summary]) => summary?.payment) &&
+    has("identity") && has("contract") && (!showSigned || has("signedPda")) &&
+    (practices[0].customerType !== "BUS" || has("companyRegister"));
+}
+
+function safeFilenamePart(value: string) {
+  return value.trim().replace(/\s+/g, " ").replace(/[/\\:*?"<>|\u0000-\u001f]/g, "-").slice(0, 100);
+}
+
+export function customerDocumentFilename(slot: CustomerDocumentSlot, commodity: PendingEnergyQuote["commodity"], offer: string | undefined, customerName: string, originalName: string) {
+  const supply = commodity === "luce" ? "Luce" : "Gas";
+  const tariff = offer ? `_${safeFilenamePart(offer)}` : "";
+  const prefixes: Record<CustomerDocumentSlot, string> = {
+    identity: "ID", previousBill: `Bolletta_${supply}`, cte: `CTE_${supply.toUpperCase()}${tariff}`,
+    contract: "Contratto", companyRegister: "Visura_Camerale",
+    signedCte: `CTE_${supply.toUpperCase()}${tariff}_Firmata`, signedPda: "Contratto_Firmato"
+  };
+  const extension = originalName.match(/\.(pdf|jpe?g|png|webp)$/i)?.[0].toLowerCase() ?? "";
+  return `${prefixes[slot]}_${safeFilenamePart(customerName)}${extension}`;
+}
 
 const local = () => !hasFirebaseClientConfig() || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_USE_LOCAL_AUTH === "true");
 const localKey = (id: string) => `mg-energia-customer-documents:${id}`;
@@ -37,13 +81,13 @@ export async function readCustomerDocuments(id: string, fromServer = false): Pro
   return (snapshot.data() as CustomerDocuments | undefined) ?? {};
 }
 
-export async function updateCustomerDocuments(id: string, previous: CustomerDocuments, changes: CustomerDocuments) {
-  function apply(current: CustomerDocuments): CustomerDocuments {
+export async function updateCustomerFolders(updates: { id: string; previous: CustomerDocuments; changes: CustomerDocuments }[]) {
+  function apply(current: CustomerDocuments, previous: CustomerDocuments, changes: CustomerDocuments): CustomerDocuments {
     const next = { ...current, files: { ...current.files } };
-    for (const key of ["email", "phone", "iban"] as const) {
+    for (const key of ["email", "phone", "iban", "supplyAddress", "postalPayment"] as const) {
       if (changes[key] === undefined) continue;
-      if ((previous[key] ?? "") !== (current[key] ?? "")) throw new Error("I dati cliente sono stati aggiornati in un’altra sessione.");
-      next[key] = changes[key];
+      if (previous[key] !== current[key]) throw new Error("I dati cliente sono stati aggiornati in un’altra sessione.");
+      Object.assign(next, { [key]: changes[key] });
     }
     for (const key of Object.keys(customerDocumentSlots) as CustomerDocumentSlot[]) {
       const file = changes.files?.[key];
@@ -55,15 +99,18 @@ export async function updateCustomerDocuments(id: string, previous: CustomerDocu
   }
 
   if (local()) {
-    const next = apply(JSON.parse(localStorage.getItem(localKey(id)) ?? "{}"));
-    localStorage.setItem(localKey(id), JSON.stringify(next));
-    return next;
+    const records = updates.map(({ id, previous, changes }) =>
+      [id, apply(JSON.parse(localStorage.getItem(localKey(id)) ?? "{}"), previous, changes)] as const);
+    for (const [id, next] of records) localStorage.setItem(localKey(id), JSON.stringify(next));
+    return Object.fromEntries(records);
   }
   return runTransaction(firebaseDb(), async (transaction) => {
-    const ref = reference(id);
-    const current = (await transaction.get(ref)).data() as CustomerDocuments | undefined;
-    const next = apply(current ?? {});
-    transaction.set(ref, next);
-    return next;
+    const records = await Promise.all(updates.map(async ({ id, previous, changes }) => {
+      const ref = reference(id);
+      const current = (await transaction.get(ref)).data() as CustomerDocuments | undefined;
+      return { id, ref, next: apply(current ?? {}, previous, changes) };
+    }));
+    for (const { ref, next } of records) transaction.set(ref, next);
+    return Object.fromEntries(records.map(({ id, next }) => [id, next]));
   });
 }

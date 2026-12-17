@@ -2,47 +2,90 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Download, FolderOpen, X } from "lucide-react";
-import { customerDocumentSlots, hasSignedDocuments, readCustomerDocuments, signedDocumentSlots, updateCustomerDocuments, type CustomerDocuments, type CustomerDocumentSlot } from "@/lib/customer-documents";
+import { customerDocumentFilename, customerDocumentSlots, readCustomerDocuments, updateCustomerFolders, type CustomerDocuments, type CustomerDocumentSlot } from "@/lib/customer-documents";
 import { quoteBoardStageLabels } from "@/lib/pending-quotes";
-import { deleteQuoteBill, downloadQuoteBill, downloadQuoteFile, readQuoteBill, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
+import { deleteQuoteBill, downloadQuoteFile, readQuoteBill, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
 import type { PendingEnergyQuote, QuoteBillAttachment, QuoteBoardStage, SessionUser } from "@/lib/types";
 
+export type CustomerFolderSupply = { practice: PendingEnergyQuote; offerName?: string };
 type Props = {
-  practice: PendingEnergyQuote;
+  supplies: CustomerFolderSupply[];
   user: SessionUser;
   onClose: () => void;
-  onDocuments: (documents: CustomerDocuments) => void;
+  onDocuments: (records: Record<string, CustomerDocuments>) => void;
   showSigned: boolean;
   pendingStage?: QuoteBoardStage;
   onMove: () => Promise<boolean>;
 };
 
-const fileSlots = Object.keys(customerDocumentSlots) as CustomerDocumentSlot[];
+type FolderField = { slot: CustomerDocumentSlot; supply: CustomerFolderSupply; label: string; shared?: boolean };
+type FolderFile = { field: FolderField; file: QuoteBillAttachment; practiceId?: string };
 
-export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, showSigned, pendingStage, onMove }: Props) {
+const fieldKey = ({ slot, supply }: FolderField) => `${supply.practice.id}:${slot}`;
+
+export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, showSigned, pendingStage, onMove }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const primary = supplies[0];
+  const practice = primary.practice;
+  const dual = supplies.length === 2;
   const customerName = `${practice.firstName} ${practice.lastName}`.trim() || "Cliente senza nome";
-  const [current, setCurrent] = useState<CustomerDocuments>();
-  const [selected, setSelected] = useState<Partial<Record<CustomerDocumentSlot, File>>>({});
+  const [records, setRecords] = useState<Record<string, CustomerDocuments>>();
+  const [selected, setSelected] = useState<Record<string, File | undefined>>({});
   const [formVersion, setFormVersion] = useState(0);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const regularSlots = fileSlots.filter((slot) => slot !== "signedCte" && slot !== "signedPda" &&
-    (slot !== "companyRegister" || practice.customerType === "BUS" || current?.files?.companyRegister));
-  const signedSlots = signedDocumentSlots.filter((slot) => showSigned || current?.files?.[slot]);
-  const slots = [...regularSlots, ...signedSlots];
-  const previousBills = practice.attachments ?? [];
-  const signaturesReady = Boolean(current && hasSignedDocuments(current));
-  const savedContacts = current && [
-    ["Email", current.email],
-    ["Numero telefonico", current.phone ?? practice.phone],
-    ["IBAN", current.iban]
+  const [postalPayment, setPostalPayment] = useState(false);
+  const primaryRecord = records?.[practice.id];
+  const documentsBySupply = supplies.map(({ practice: item }) => records?.[item.id]);
+  const address = primaryRecord?.supplyAddress ?? "";
+  const email = documentsBySupply.find((item) => item?.email)?.email ?? "";
+  const phone = documentsBySupply.find((item) => item?.phone)?.phone ?? supplies.find(({ practice: item }) => item.phone)?.practice.phone ?? "";
+  const iban = documentsBySupply.find((item) => item?.iban)?.iban ?? "";
+
+  function sharedField(slot: CustomerDocumentSlot): FolderField {
+    return { slot, supply: primary, label: customerDocumentSlots[slot], shared: true };
+  }
+
+  const regularFields = [
+    sharedField("identity"),
+    ...supplies.flatMap((supply): FolderField[] => {
+      const commodity = supply.practice.commodity === "luce" ? "Luce" : "Gas";
+      return [
+        { slot: "previousBill", supply, label: dual ? `Bolletta ${commodity}` : "Bolletta precedente" },
+        { slot: "cte", supply, label: dual ? `CTE ${commodity}` : "CTE" }
+      ];
+    }),
+    sharedField("contract")
+  ];
+  if (practice.customerType === "BUS" || documentsBySupply.some((item) => item?.files?.companyRegister)) regularFields.push(sharedField("companyRegister"));
+  const signedFields: FolderField[] = supplies.filter(({ practice: item }) => showSigned || records?.[item.id]?.files?.signedCte)
+    .map((supply) => ({ slot: "signedCte", supply, label: dual ? `CTE ${supply.practice.commodity === "luce" ? "Luce" : "Gas"} firmata` : "CTE firmata" }));
+  if (showSigned || documentsBySupply.some((item) => item?.files?.signedPda)) signedFields.push(sharedField("signedPda"));
+  const fields = [...regularFields, ...signedFields];
+  const signaturesReady = documentsBySupply.every((item) => item?.files?.signedCte) && documentsBySupply.some((item) => item?.files?.signedPda);
+
+  function filesFor(field: FolderField): FolderFile[] {
+    const versions = field.shared ? supplies : [field.supply];
+    const files = versions.flatMap((supply) => {
+      const id = supply.practice.id;
+      const file = records?.[id]?.files?.[field.slot];
+      return file ? [{ field: { ...field, supply }, file, practiceId: id }] : [];
+    });
+    if (field.slot === "previousBill") {
+      return [...files, ...(field.supply.practice.attachments ?? []).map((file) => ({ field, file }))];
+    }
+    return files;
+  }
+
+  const savedContacts = [
+    ["Indirizzo di fornitura", address], ["Email", email], ["Numero telefonico", phone],
+    ["IBAN", iban], ["Pagamento", documentsBySupply.some((item) => item?.postalPayment) ? "Bollettino postale" : ""]
   ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join("\n");
-  const hasSavedContent = Boolean(savedContacts || previousBills.length || slots.some((slot) => current?.files?.[slot]));
+  const hasSavedContent = Boolean(savedContacts || fields.some((field) => filesFor(field).length));
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -50,45 +93,66 @@ export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, 
 
   useEffect(() => {
     let active = true;
-    void readCustomerDocuments(practice.id).then((value) => { if (active) setCurrent(value); }, () => {
-      if (active) setError("Impossibile caricare i documenti cliente.");
-    });
+    void Promise.all(supplies.map(async ({ practice: item }) => [item.id, await readCustomerDocuments(item.id)] as const))
+      .then((values) => {
+        if (!active) return;
+        setRecords(Object.fromEntries(values));
+        setPostalPayment(values.some(([, item]) => Boolean(item.postalPayment)));
+      }, () => { if (active) setError("Impossibile caricare i documenti cliente."); });
     return () => { active = false; };
-  }, [practice.id, retry]);
+  }, [supplies, retry]);
+
+  function filename(field: FolderField, originalName: string) {
+    return customerDocumentFilename(field.slot, field.supply.practice.commodity, field.supply.offerName, customerName, originalName);
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!current || busy) return;
+    if (!records || busy) return;
     const data = new FormData(event.currentTarget);
-    const changes: CustomerDocuments = {};
-    for (const key of ["email", "phone", "iban"] as const) {
-      const raw = String(data.get(key) ?? "").trim();
-      const value = key === "iban" ? raw.replace(/\s+/g, "").toUpperCase() : raw;
-      if (value !== (current[key] ?? "")) changes[key] = value;
-    }
-    const uploaded: Partial<Record<CustomerDocumentSlot, QuoteBillAttachment>> = {};
+    const contacts: CustomerDocuments = {
+      email: String(data.get("email") ?? "").trim(),
+      phone: String(data.get("phone") ?? "").trim(),
+      iban: String(data.get("iban") ?? "").replace(/\s+/g, "").toUpperCase(),
+      supplyAddress: String(data.get("supplyAddress") ?? "").trim().replace(/\s+/g, " "),
+      postalPayment
+    };
+    const uploaded: { id: string; file: QuoteBillAttachment }[] = [];
+    const changes: Record<string, CustomerDocuments> = Object.fromEntries(supplies.map(({ practice: item }) => [item.id, {
+      ...contacts,
+      files: {}
+    }]));
     setError(""); setNotice(""); setBusy(true);
     try {
-      const files = slots.flatMap((slot) => selected[slot] ? [[slot, selected[slot]] as const] : []);
-      if (!files.length && !Object.keys(changes).length) return;
-      if (changes.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(changes.iban)) {
-        throw new Error("Controlla il formato dell’IBAN.");
-      }
-      files.forEach(([, file]) => validateBillFile(file));
+      if (contacts.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(contacts.iban)) throw new Error("Controlla il formato dell’IBAN.");
+      const replacements = fields.flatMap((field) => {
+        const file = selected[fieldKey(field)];
+        return file ? [{ field, file }] : [];
+      });
+      replacements.forEach(({ file }) => validateBillFile(file));
       try {
-        for (const [slot, file] of files) uploaded[slot] = await uploadQuoteBill(file, user, practice.createdBy, practice.sourceId, practice.id);
-        const updated = await updateCustomerDocuments(practice.id, current, { ...changes, files: uploaded });
-        setCurrent(updated);
+        for (const { field, file } of replacements) {
+          const owner = field.supply.practice;
+          const renamed = new File([file], filename(field, file.name), { type: file.type });
+          const saved = await uploadQuoteBill(renamed, user, owner.createdBy, owner.sourceId, owner.id);
+          uploaded.push({ id: owner.id, file: saved });
+          changes[owner.id].files![field.slot] = saved;
+        }
+        const updated = await updateCustomerFolders(Object.entries(changes).map(([id, next]) => ({ id, previous: records[id], changes: next })));
+        setRecords(updated);
         onDocuments(updated);
       } catch (problem) {
-        await Promise.allSettled(Object.values(uploaded).map((file) => deleteQuoteBill(file, practice.id)));
+        await Promise.allSettled(uploaded.map(({ id, file }) => deleteQuoteBill(file, id)));
         throw problem;
       }
-      const replaced = files.flatMap(([slot]) => current.files?.[slot] ? [current.files[slot]] : []);
-      await Promise.allSettled(replaced.map((file) => deleteQuoteBill(file, practice.id)));
+      await Promise.allSettled(replacements.flatMap(({ field }) => {
+        const id = field.supply.practice.id;
+        const old = records[id].files?.[field.slot];
+        return old ? [deleteQuoteBill(old, id)] : [];
+      }));
       setSelected({});
       setFormVersion((version) => version + 1);
-      setNotice("Documenti cliente salvati.");
+      setNotice("Cartella cliente salvata.");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Impossibile salvare i documenti cliente.");
     } finally { setBusy(false); }
@@ -102,45 +166,34 @@ export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, 
     } finally { setBusy(false); }
   }
 
-  function renderDownload(file: QuoteBillAttachment, label: string, practiceId?: string) {
-    return <button key={file.id} className="secondary-button" type="button" title={file.originalName} aria-label={`Scarica ${label}`} onClick={() => {
-      setError("");
-      void downloadQuoteBill(file, customerName, practiceId).catch(() => setError("Impossibile scaricare il documento."));
-    }}><Download size={15} aria-hidden="true" /><span>{file.originalName}</span></button>;
-  }
-
-  function renderFile(slot: CustomerDocumentSlot) {
-    const label = customerDocumentSlots[slot];
-    const file = current?.files?.[slot];
-    return <div className="customer-document-field" key={slot}>
-      <label>{label}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) =>
-        setSelected({ ...selected, [slot]: event.target.files?.[0] })} /></label>
-      {file && renderDownload(file, label, practice.id)}
-      {slot === "previousBill" && previousBills.map((bill) => renderDownload(bill, bill.originalName))}
+  function renderFile(field: FolderField) {
+    return <div className="customer-document-field" key={fieldKey(field)}>
+      <label>{field.label}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) =>
+        setSelected({ ...selected, [fieldKey(field)]: event.target.files?.[0] })} /></label>
+      {filesFor(field).map(({ field: savedField, file, practiceId }) => {
+        const name = filename(savedField, file.originalName);
+        return <button key={file.id} className="secondary-button" type="button" title={name} aria-label={`Scarica ${name}`} onClick={() => {
+          setError("");
+          void readQuoteBill(file, practiceId).then((blob) => downloadQuoteFile(blob, name))
+            .catch(() => setError("Impossibile scaricare il documento."));
+        }}><Download size={15} aria-hidden="true" /><span>{name}</span></button>;
+      })}
     </div>;
   }
 
   async function downloadAll() {
-    if (!current || !hasSavedContent || downloading || busy) return;
+    if (!records || !hasSavedContent || downloading || busy) return;
     setError(""); setDownloading(true);
     try {
       const { strToU8, zipSync } = await import("fflate");
       const entries: Record<string, Uint8Array> = {};
       if (savedContacts) entries["Dati cliente.txt"] = strToU8(`${customerName}\n${savedContacts}\n`);
-      async function addFile(slot: CustomerDocumentSlot, file: QuoteBillAttachment, practiceId?: string) {
-        const label = customerDocumentSlots[slot];
-        const basename = file.originalName.replace(/[/\\]/g, "-");
-        let name = `${label} - ${basename}`;
-        for (let copy = 2; Object.hasOwn(entries, name); copy++) {
-          name = `${label} ${copy} - ${basename}`;
-        }
+      for (const { field, file, practiceId } of fields.flatMap(filesFor)) {
+        const basename = filename(field, file.originalName);
+        let name = basename;
+        for (let copy = 2; Object.hasOwn(entries, name); copy++) name = basename.replace(/(\.[^.]+)?$/, (extension) => `_${copy}${extension}`);
         entries[name] = new Uint8Array(await (await readQuoteBill(file, practiceId)).arrayBuffer());
       }
-      for (const slot of slots) {
-        const file = current.files?.[slot];
-        if (file) await addFile(slot, file, practice.id);
-      }
-      for (const bill of previousBills) await addFile("previousBill", bill);
       const archive = zipSync(entries, { level: 0 });
       downloadQuoteFile(new Blob([new Uint8Array(archive)], { type: "application/zip" }), `Documenti - ${customerName}.zip`);
     } catch {
@@ -157,23 +210,28 @@ export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, 
       </div>
       <button className="icon-button" type="button" aria-label="Chiudi cartella cliente" disabled={busy} onClick={() => dialog.current?.close()}><X size={18} aria-hidden="true" /></button>
     </header>
-    {!current ? <div className="customer-documents-body">
+    {!records ? <div className="customer-documents-body">
       {error ? <><p role="alert">{error}</p><button className="secondary-button" type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Riprova</button></>
         : <p role="status">Caricamento…</p>}
     </div> : <form className="customer-documents-body" key={formVersion} onSubmit={(event) => void save(event)}>
       <fieldset disabled={busy || downloading}>
-        <div className="customer-documents-grid">{regularSlots.map(renderFile)}</div>
-        {signedSlots.length > 0 && <div className="customer-documents-signatures">
+        <label>Indirizzo di fornitura<input name="supplyAddress" maxLength={240} placeholder="Via, civico, CAP e comune" defaultValue={address} /></label>
+        <div className="customer-documents-grid">{regularFields.map(renderFile)}</div>
+        {signedFields.length > 0 && <div className="customer-documents-signatures">
           <h3>Documenti firmati</h3>
-          {showSigned && !signaturesReady && <p>Carica CTE e PDA firmate prima di spostare la pratica in Firmati da caricare o Caricati.</p>}
-          <div className="customer-documents-grid">{signedSlots.map(renderFile)}</div>
+          {showSigned && !signaturesReady && <p>Carica tutte le CTE firmate e la PDA firmata prima di passare a Firmati da caricare o Caricati.</p>}
+          <div className="customer-documents-grid">{signedFields.map(renderFile)}</div>
         </div>}
         <p className="muted-text">PDF, JPG, PNG o WebP · massimo 10 MB per file.</p>
         <div className="customer-documents-grid">
-          <label>Email<input name="email" type="email" maxLength={254} defaultValue={current.email ?? ""} /></label>
-          <label>Numero telefonico<input name="phone" type="tel" maxLength={50} defaultValue={current.phone ?? practice.phone ?? ""} /></label>
-          <label>IBAN<input name="iban" type="text" maxLength={42} autoCapitalize="characters" autoComplete="off" spellCheck={false} defaultValue={current.iban ?? ""} /></label>
+          <label>Email<input name="email" type="email" maxLength={254} defaultValue={email} /></label>
+          <label>Numero telefonico<input name="phone" type="tel" maxLength={50} defaultValue={phone} /></label>
+          <label>IBAN<input name="iban" type="text" maxLength={42} autoCapitalize="characters" autoComplete="off" spellCheck={false} defaultValue={iban} /></label>
         </div>
+        <label className="checkbox-filter customer-documents-postal">
+          <input type="checkbox" checked={postalPayment} onChange={(event) => setPostalPayment(event.target.checked)} /> Bollettino postale
+        </label>
+        <p className="muted-text">Se non inserisci l’IBAN, seleziona Bollettino postale.</p>
         <div className="customer-documents-actions">
           <button className="secondary-button" type="button" disabled={!hasSavedContent} onClick={() => void downloadAll()}>
             <Download size={15} aria-hidden="true" /> {downloading ? "Preparazione ZIP…" : "Scarica tutto"}

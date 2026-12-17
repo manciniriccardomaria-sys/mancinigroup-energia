@@ -38,10 +38,12 @@ export function quoteBoardStage(quote: PendingEnergyQuote, customer?: Customer):
   return status === "da_preventivare" ? "in_coda" : "preventivati";
 }
 
-export function setQuoteBoardStage(store: StoreData, user: SessionUser, id: string, stage: QuoteBoardStage) {
+export function setQuoteBoardStage(store: StoreData, user: SessionUser, id: string, stage: QuoteBoardStage, pairedPracticeId?: string) {
   const pending = store.pendingEnergyQuotes.find((quote) => quote.id === id);
   if (!pending || pending.trashedAt || isPersonalUser(user) || !Object.hasOwn(quoteBoardStageLabels, stage)) throw new Error("Pratica o stato non disponibile.");
   pending.boardStage = stage;
+  if (pairedPracticeId) pending.pairedPracticeId = pairedPracticeId;
+  else delete pending.pairedPracticeId;
   if (pendingQuoteStatus(pending) !== "convertito") {
     if (stage === "in_coda") pending.status = "da_preventivare";
     if (stage === "preventivati" && pendingQuoteStatus(pending) !== "inviato_alla_fonte") pending.status = "preventivato";

@@ -4,14 +4,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { ArrowLeftRight, Calculator, ClipboardList, Flame, Folder, FolderOpen, Pencil, Plus, Search, Zap } from "lucide-react";
 import { formatDate, normalizePodPdr } from "@/lib/normalize";
-import { hasCustomerFiles, hasSignedDocuments, readCustomerDocuments, stageRequiresSignatures } from "@/lib/customer-documents";
+import { folderIsComplete, readCustomerDocuments, stageRequiresSignatures, summarizeCustomerDocuments, type FolderSummary } from "@/lib/customer-documents";
 import type { ManagedOffer } from "@/lib/offers";
 import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, visiblePendingQuotes } from "@/lib/pending-quotes";
 import { deleteQuoteBill, MAX_BILL_FILES, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
 import { activeSourcesForUser, isPersonalUser } from "@/lib/view-model";
 import type { EnergyQuote, PendingEnergyQuote, PendingQuoteStatus, QuoteBillAttachment, QuoteBoardStage, SessionUser, StoreData } from "@/lib/types";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
-import { CustomerDocumentsDialog } from "./customer-documents-panel";
+import { CustomerDocumentsDialog, type CustomerFolderSupply } from "./customer-documents-panel";
 
 type Props = {
   store: StoreData;
@@ -25,6 +25,13 @@ type Props = {
 
 const boardStages = Object.keys(quoteBoardStageLabels) as QuoteBoardStage[];
 const boardColumns = ["preventivati", "accettati", "firmati", "caricati"] as const satisfies readonly QuoteBoardStage[];
+const signedStages: QuoteBoardStage[] = ["accettati", "firmati", "caricati", "attivi"];
+type BoardSupply = CustomerFolderSupply & { stage: QuoteBoardStage; supplier?: "ALPERIA" | "MET" | "AGF" };
+type BoardCard = { supplies: BoardSupply[]; stage: QuoteBoardStage };
+
+function normalizedIdentity(value: string) {
+  return value.trim().toLocaleLowerCase("it");
+}
 
 const supplierLogos = {
   ALPERIA: { name: "Alperia", src: "/supplier-logos/alperia.png", width: 173, height: 58 },
@@ -43,8 +50,8 @@ function offerSupplier(quote: EnergyQuote, offer?: ManagedOffer) {
 
 export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban = false, requestToEdit, onCloseRequest }: Props) {
   const [editing, setEditing] = useState<PendingEnergyQuote | "new">();
-  const [documentPractice, setDocumentPractice] = useState<{ quote: PendingEnergyQuote; stage: QuoteBoardStage; target?: QuoteBoardStage }>();
-  const [folderHasFiles, setFolderHasFiles] = useState<Record<string, boolean>>({});
+  const [documentPractice, setDocumentPractice] = useState<BoardCard & { target?: QuoteBoardStage }>();
+  const [folderSummaries, setFolderSummaries] = useState<Record<string, FolderSummary>>({});
   const queueDrawer = useRef<HTMLDetailsElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [search, setSearch] = useState("");
@@ -62,17 +69,17 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
       const ids = boardPracticeIds.split(",");
       for (let start = 0; active && start < ids.length; start += 8) {
         const results = await Promise.allSettled(ids.slice(start, start + 8).map(async (id) =>
-          [id, hasCustomerFiles(await readCustomerDocuments(id))] as const));
+          [id, summarizeCustomerDocuments(await readCustomerDocuments(id))] as const));
         if (!active) return;
         const statuses = Object.fromEntries(results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []));
-        setFolderHasFiles((current) => ({ ...statuses, ...current }));
+        setFolderSummaries((current) => ({ ...statuses, ...current }));
       }
     }
     void readStatuses();
     return () => { active = false; };
   }, [boardPracticeIds]);
   const filtered = requests.filter((quote) => (statusFilter === "tutti" || pendingQuoteStatus(quote) === statusFilter)
-    && `${quote.firstName} ${quote.lastName} ${quote.phone ?? ""} ${quote.notes ?? ""} ${quote.podPdr ?? ""} ${store.sources.find((source) => source.id === quote.sourceId)?.name ?? ""}`.toLowerCase().includes(search.toLowerCase()))
+    && `${quote.firstName} ${quote.lastName} ${quote.phone ?? ""} ${quote.notes ?? ""} ${quote.podPdr ?? ""} ${folderSummaries[quote.id]?.address ?? ""} ${store.sources.find((source) => source.id === quote.sourceId)?.name ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || b.createdAt.localeCompare(a.createdAt));
   const current = requestToEdit ?? (editing && editing !== "new" ? editing : undefined);
   const sources = activeSourcesForUser(user, store.sources);
@@ -141,17 +148,22 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
     finally { setSaving(false); }
   }
 
-  async function moveCard(quote: PendingEnergyQuote, currentStage: QuoteBoardStage, stage: QuoteBoardStage) {
+  async function moveCard(card: BoardCard, stage: QuoteBoardStage) {
     setSaving(true); setError("");
     try {
       if (stageRequiresSignatures(stage)) {
-        const documents = await readCustomerDocuments(quote.id, true);
-        if (!hasSignedDocuments(documents)) {
-          setDocumentPractice({ quote, stage: currentStage, target: stage });
+        const documents = await Promise.all(card.supplies.map(({ practice }) => readCustomerDocuments(practice.id, true)));
+        if (!documents.every((item) => item.files?.signedCte?.id) || !documents.some((item) => item.files?.signedPda?.id)) {
+          setDocumentPractice({ ...card, target: stage });
           return false;
         }
       }
-      const saved = await mutateStore((draft) => setQuoteBoardStage(draft, user, quote.id, stage), `Pratica spostata in ${quoteBoardStageLabels[stage]}.`);
+      const saved = await mutateStore((draft) => {
+        for (const { practice } of card.supplies) {
+          const partner = card.supplies.find((item) => item.practice.id !== practice.id);
+          setQuoteBoardStage(draft, user, practice.id, stage, partner?.practice.id);
+        }
+      }, `Pratica spostata in ${quoteBoardStageLabels[stage]}.`);
       if (saved && stage === "in_coda" && queueDrawer.current) queueDrawer.current.open = true;
       return saved;
     } catch {
@@ -161,14 +173,34 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
     finally { setSaving(false); }
   }
 
-  const cardsByStage = new Map(boardStages.map((stage) => [stage, [] as PendingEnergyQuote[]]));
+  const cardsByStage = new Map(boardStages.map((stage) => [stage, [] as BoardCard[]]));
   const archivedById = new Map(kanban ? store.energyQuotes.map((quote) => [quote.id, quote]) : []);
   const offersByCode = new Map(kanban ? store.managedOffers.map((offer) => [offer.code, offer]) : []);
   if (kanban) {
     const customersById = new Map(store.customers.map((customer) => [customer.id, customer]));
-    for (const quote of filtered) {
+    const matches = new Set(filtered.map((quote) => quote.id));
+    const grouped = new Map<string, BoardSupply[]>();
+    for (const quote of requests) {
       const customer = quote.convertedCustomerId ? customersById.get(quote.convertedCustomerId) : undefined;
-      cardsByStage.get(quoteBoardStage(quote, customer))?.push(quote);
+      const saved = quote.completedQuoteId ? archivedById.get(quote.completedQuoteId) : undefined;
+      const supplier = saved ? offerSupplier(saved, offersByCode.get(saved.selectedOfferCode)) : undefined;
+      const stage = quoteBoardStage(quote, customer);
+      const address = folderSummaries[quote.id]?.address;
+      const identity = normalizedIdentity(`${quote.firstName} ${quote.lastName}`);
+      const key = supplier && address && identity
+        ? JSON.stringify([supplier, identity, normalizedIdentity(address), quote.customerType, quote.sourceId ?? "", stage === "ko"]) : quote.id;
+      const existing = grouped.get(key) ?? [];
+      existing.push({ practice: quote, stage, supplier, offerName: saved?.selectedOfferName });
+      grouped.set(key, existing);
+    }
+    for (const group of grouped.values()) {
+      const candidate = group.length === 2 && group[0].practice.commodity !== group[1].practice.commodity;
+      const cards = candidate ? [group.sort((a, b) => Number(a.practice.commodity === "gas") - Number(b.practice.commodity === "gas"))] : group.map((supply) => [supply]);
+      for (const supplies of cards) {
+        if (!supplies.some(({ practice }) => matches.has(practice.id))) continue;
+        const stage = boardStages[Math.min(...supplies.map((supply) => boardStages.indexOf(supply.stage)))];
+        cardsByStage.get(stage)?.push({ supplies, stage });
+      }
     }
   }
 
@@ -176,41 +208,50 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
     const cards = cardsByStage.get(stage) ?? [];
     if (!cards.length) return <p className="quote-board-empty">Nessuna pratica</p>;
     return <ul className="quote-board-cards">
-      {cards.map((quote) => {
+      {cards.map((card) => {
+        const [{ practice: quote, supplier, offerName }] = card.supplies;
         const name = `${quote.firstName} ${quote.lastName}`.trim() || "Cliente senza nome";
-        const saved = quote.completedQuoteId ? archivedById.get(quote.completedQuoteId) : undefined;
-        const supplier = saved ? offerSupplier(saved, offersByCode.get(saved.selectedOfferCode)) : undefined;
         const logo = supplier ? supplierLogos[supplier] : undefined;
-        const commodity = quote.commodity === "luce" ? "Luce" : "Gas";
-        const CommodityIcon = quote.commodity === "luce" ? Zap : Flame;
-        const editLabel = `${saved ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`;
+        const address = folderSummaries[quote.id]?.address;
         const moveLabel = `Sposta pratica di ${name}`;
-        const emptyFolder = !quote.attachments?.length && folderHasFiles[quote.id] === false;
+        const incompleteFolder = !folderIsComplete(card.supplies.map((item) => item.practice), folderSummaries, card.supplies.some((item) => signedStages.includes(item.stage)));
         return <li className="quote-board-card" key={quote.id}>
           <div className="quote-board-card-header">
-            <h3>{name}</h3>
+            <div className="quote-board-customer">
+              <h3>{name}</h3>
+              <small>{address || "Indirizzo da inserire"}</small>
+            </div>
             <div className="quote-board-actions">
-              <button className={`icon-button quote-board-icon${emptyFolder ? " quote-board-folder-empty" : ""}`} type="button" disabled={saving}
-                title={emptyFolder ? "Cartella cliente · nessun documento caricato" : "Cartella cliente"}
-                aria-label={`Apri cartella cliente di ${name}`} aria-haspopup="dialog" onClick={() => setDocumentPractice({ quote, stage })}>
+              <button className={`icon-button quote-board-icon${incompleteFolder ? " quote-board-folder-empty" : ""}`} type="button" disabled={saving}
+                title={incompleteFolder ? "Cartella cliente · documenti o dati mancanti" : "Cartella cliente completa"}
+                aria-label={`Apri cartella cliente di ${name}`} aria-haspopup="dialog" onClick={() => setDocumentPractice(card)}>
                 <Folder size={15} aria-hidden="true" />
               </button>
-              <button className="icon-button quote-board-icon" type="button" disabled={saving} title={editLabel} aria-label={editLabel} onClick={() => onPrepare(quote)}>
+              {card.supplies.length === 1 && <button className="icon-button quote-board-icon" type="button" disabled={saving} title={`${offerName ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`}
+                aria-label={`${offerName ? "Modifica preventivo" : "Prepara preventivo"} di ${name}`} onClick={() => onPrepare(quote)}>
                 <Pencil size={14} aria-hidden="true" />
-              </button>
+              </button>}
               <div className="icon-button quote-board-icon quote-board-move" title={moveLabel}>
                 <ArrowLeftRight size={14} aria-hidden="true" />
-                <select aria-label={moveLabel} value={stage} disabled={saving} onChange={(event) => void moveCard(quote, stage, event.target.value as QuoteBoardStage)}>
+                <select aria-label={moveLabel} value={stage} disabled={saving} onChange={(event) => void moveCard(card, event.target.value as QuoteBoardStage)}>
                   {boardStages.map((option) => <option key={option} value={option}>{quoteBoardStageLabels[option]}</option>)}
                 </select>
               </div>
             </div>
           </div>
           <div className="quote-board-meta">
-            <span className="quote-board-commodity" data-commodity={quote.commodity} role="img" aria-label={commodity} title={commodity}><CommodityIcon size={15} aria-hidden="true" /></span>
+            {card.supplies.map(({ practice: item }) => {
+              const commodity = item.commodity === "luce" ? "Luce" : "Gas";
+              const Icon = item.commodity === "luce" ? Zap : Flame;
+              return card.supplies.length === 1
+                ? <span key={item.id} className="quote-board-commodity" data-commodity={item.commodity} role="img" aria-label={commodity} title={commodity}><Icon size={15} aria-hidden="true" /></span>
+                : <button key={item.id} className="quote-board-commodity quote-board-supply-link" data-commodity={item.commodity}
+                  type="button" disabled={saving} aria-label={`Modifica preventivo ${commodity} di ${name}`} title={`Modifica preventivo ${commodity}`}
+                  onClick={() => onPrepare(item)}><Icon size={15} aria-hidden="true" /></button>;
+            })}
             <span>{quote.customerType === "RES" ? "Residenziale" : "Business"}</span>
-            {logo && <Image className="quote-board-logo" src={logo.src} width={logo.width} height={logo.height} alt={logo.name} title={saved?.selectedOfferName} />}
-            {!logo && saved && <span className="quote-board-offer" title={saved.selectedOfferName}>{saved.selectedOfferName}</span>}
+            {logo && <Image className="quote-board-logo" src={logo.src} width={logo.width} height={logo.height} alt={logo.name} title={offerName} />}
+            {!logo && offerName && <span className="quote-board-offer" title={offerName}>{offerName}</span>}
             {quote.dueDate && <span>Entro il {formatDate(quote.dueDate)}</span>}
             {quote.driveFolderUrl && <a className="quote-board-drive" href={quote.driveFolderUrl} target="_blank" rel="noopener noreferrer" aria-label="Cartella Drive" title="Cartella Drive"><FolderOpen size={15} aria-hidden="true" /></a>}
           </div>
@@ -231,14 +272,14 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
 
   return (
     <section className={requestToEdit ? "quote-board-request print-hidden" : `panel pending-quotes-panel print-hidden${kanban ? " quote-board-panel" : ""}`} aria-label={kanban ? "Kanban pratiche" : requestToEdit ? "Dati pratica" : undefined} aria-labelledby={kanban || requestToEdit ? undefined : "pending-quotes-title"}>
-      {documentPractice && <CustomerDocumentsDialog key={documentPractice.quote.id} practice={documentPractice.quote} user={user}
-        showSigned={Boolean(documentPractice.target || ["accettati", "firmati", "caricati", "attivi"].includes(documentPractice.stage))}
+      {documentPractice && <CustomerDocumentsDialog key={documentPractice.supplies[0].practice.id} supplies={documentPractice.supplies} user={user}
+        showSigned={Boolean(documentPractice.target || documentPractice.supplies.some((item) => signedStages.includes(item.stage)))}
         pendingStage={documentPractice.target} onClose={() => setDocumentPractice(undefined)}
-        onDocuments={(documents) => setFolderHasFiles((current) => ({
-          ...current, [documentPractice.quote.id]: hasCustomerFiles(documents)
+        onDocuments={(documents) => setFolderSummaries((current) => ({
+          ...current, ...Object.fromEntries(Object.entries(documents).map(([id, value]) => [id, summarizeCustomerDocuments(value)]))
         }))}
         onMove={async () => documentPractice.target
-          ? moveCard(documentPractice.quote, documentPractice.stage, documentPractice.target) : false} />}
+          ? moveCard(documentPractice, documentPractice.target) : false} />}
       {!requestToEdit && <div className="section-heading">
         {kanban ? <label className="quote-board-search"><Search size={16} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} type="search" aria-label="Cerca pratica" placeholder="Cerca pratica" /></label> : <div>
           <p className="eyebrow"><ClipboardList size={16} aria-hidden="true" /> Richieste e bollette</p>
