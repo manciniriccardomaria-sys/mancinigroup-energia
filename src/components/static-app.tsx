@@ -1187,10 +1187,10 @@ function AppChrome({
             <span>{user.name}</span>
             <strong>{roleLabels[user.role]}</strong>
           </div>
-          <a className="secondary-button topbar-app-switch" href={otherAppUrl} onClick={onAppSwitch}>
+          {!operativo && <a className="secondary-button topbar-app-switch" href={otherAppUrl} onClick={onAppSwitch}>
             <ArrowUpRight size={16} aria-hidden="true" />
             <span>Passa a Frontline</span>
-          </a>
+          </a>}
           <button className="icon-button" type="button" onClick={() => void onLogout()} title="Esci">
             <LogOut size={19} />
           </button>
