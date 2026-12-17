@@ -1164,7 +1164,17 @@ function AppChrome({
   view: StaticView;
 }) {
   const currentPage = navItems.find((item) => item.view === view);
-  const pageTitle = view === "dashboard" && user.role === "operativo" ? "Kanban pratiche" : currentPage?.label;
+  const operativo = user.role === "operativo";
+  const pageTitle = view === "dashboard" && operativo ? "Kanban pratiche" : currentPage?.label;
+  const primaryViews: StaticView[] = operativo
+    ? ["dashboard", "call-calendar", "customers", "saved-quotes", "preventivatore"]
+    : ["dashboard", "caricamenti", "call-calendar", "saved-quotes", "preventivatore"];
+  const availableItems = navItems.filter((item) => canUseNavItem(user, item));
+  const primaryItems = primaryViews.flatMap((target) => availableItems.filter((item) => item.view === target)
+    .map((item) => operativo && item.view === "dashboard" ? { ...item, label: "Home (Kanban)" } : item));
+  const menuItems = operativo ? availableItems.filter((item) => !primaryViews.includes(item.view))
+    : ["offers", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
+      availableItems.filter((item) => item.view === target));
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -1191,15 +1201,13 @@ function AppChrome({
         </div>
       </header>
       <AppNavigation
-        primaryItems={["dashboard", "caricamenti", ...(user.role === "operativo" ? ["customers"] : []), "call-calendar", "saved-quotes", "preventivatore"].flatMap((target) =>
-          navItems.filter((item) => item.view === target && canUseNavItem(user, item)).map((item) =>
-            target === "dashboard" && user.role === "operativo" ? { ...item, label: "Kanban" } : item))}
-        menuItems={["offers", "sources", "commissions", "agency-commissions", "commission-rules", "users"].flatMap((target) =>
-          navItems.filter((item) => item.view === target && canUseNavItem(user, item)))}
+        compact={operativo}
+        primaryItems={primaryItems}
+        menuItems={menuItems}
         activeHref={currentPage?.href}
         onNavigate={(href) => onNavigate(viewFromPath(href), href)}
       />
-      {(["dashboard", "caricamenti", "customers-new", "customers", "tickets"] as StaticView[]).includes(view) && (
+      {!operativo && (["dashboard", "caricamenti", "customers-new", "customers", "tickets"] as StaticView[]).includes(view) && (
         <nav className="workspace-links print-hidden" aria-label="Gestione clienti">
           {navItems.filter((item) => ["customers-new", "customers", "tickets"].includes(item.view) && canUseNavItem(user, item)).map((item) => (
             <a key={item.view} href={item.href} aria-current={item.view === view ? "page" : undefined} onClick={(event) => {

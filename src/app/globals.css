@@ -3495,6 +3495,61 @@ td small {
   .commission-monthly-table td {
     font-variant-numeric: tabular-nums;
   }
+
+  .application-navigation.application-navigation-compact {
+    width: fit-content;
+    max-width: 100%;
+    align-items: flex-start;
+    gap: 2px;
+    margin-bottom: 16px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .application-navigation-compact .nav-grid {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #b7c5d5 transparent;
+  }
+
+  .application-navigation-compact .nav-grid > .nav-button,
+  .application-navigation-compact .hamburger-toggle {
+    flex: none;
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #475569;
+    box-shadow: none;
+    font-size: .82rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    transform: none;
+  }
+
+  .application-navigation-compact .nav-button .nav-label { overflow-wrap: normal; }
+  .application-navigation-compact .nav-grid > .nav-button svg { width: 16px; height: 16px; }
+  .application-navigation-compact .hamburger-toggle span { display: inline; }
+  .application-navigation-compact .nav-grid > .nav-button:hover,
+  .application-navigation-compact .hamburger-toggle:hover,
+  .application-navigation-compact .hamburger-menu[open] .hamburger-toggle { background: #eef4fa; color: #003781; }
+  .application-navigation-compact .nav-grid > .nav-button.active,
+  .application-navigation-compact .hamburger-toggle.active { background: #003781; color: #fff; outline: none; }
+  .application-navigation-compact .nav-grid > .nav-button:focus-visible,
+  .application-navigation-compact .hamburger-toggle:focus-visible { outline: 2px solid #377bcc; outline-offset: -2px; }
+  .application-navigation-compact .hamburger-menu[open] .hamburger-toggle svg { transform: rotate(180deg); }
+  .application-navigation-compact .hamburger-dropdown { top: calc(100% + 6px); min-width: 190px; padding: 4px; }
+  .application-navigation-compact .hamburger-link { min-height: 36px; padding: 6px 9px; font-size: .82rem; }
 }
 
 .agency-commission-view {
