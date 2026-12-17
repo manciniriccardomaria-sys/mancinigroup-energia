@@ -2,19 +2,24 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Download, FolderOpen, X } from "lucide-react";
-import { customerDocumentSlots, readCustomerDocuments, updateCustomerDocuments, type CustomerDocuments, type CustomerDocumentSlot } from "@/lib/customer-documents";
+import { customerDocumentSlots, hasSignedDocuments, readCustomerDocuments, signedDocumentSlots, updateCustomerDocuments, type CustomerDocuments, type CustomerDocumentSlot } from "@/lib/customer-documents";
+import { quoteBoardStageLabels } from "@/lib/pending-quotes";
 import { deleteQuoteBill, downloadQuoteBill, downloadQuoteFile, readQuoteBill, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
-import type { PendingEnergyQuote, QuoteBillAttachment, SessionUser } from "@/lib/types";
+import type { PendingEnergyQuote, QuoteBillAttachment, QuoteBoardStage, SessionUser } from "@/lib/types";
 
 type Props = {
   practice: PendingEnergyQuote;
   user: SessionUser;
   onClose: () => void;
+  onDocuments: (documents: CustomerDocuments) => void;
+  showSigned: boolean;
+  pendingStage?: QuoteBoardStage;
+  onMove: () => Promise<boolean>;
 };
 
 const fileSlots = Object.keys(customerDocumentSlots) as CustomerDocumentSlot[];
 
-export function CustomerDocumentsDialog({ practice, user, onClose }: Props) {
+export function CustomerDocumentsDialog({ practice, user, onClose, onDocuments, showSigned, pendingStage, onMove }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const customerName = `${practice.firstName} ${practice.lastName}`.trim() || "Cliente senza nome";
@@ -26,7 +31,11 @@ export function CustomerDocumentsDialog({ practice, user, onClose }: Props) {
   const [downloading, setDownloading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const slots = practice.customerType === "BUS" ? fileSlots : fileSlots.filter((slot) => slot !== "companyRegister");
+  const regularSlots = fileSlots.filter((slot) => slot !== "signedCte" && slot !== "signedPda" &&
+    (slot !== "companyRegister" || practice.customerType === "BUS" || current?.files?.companyRegister));
+  const signedSlots = signedDocumentSlots.filter((slot) => showSigned || current?.files?.[slot]);
+  const slots = [...regularSlots, ...signedSlots];
+  const signaturesReady = Boolean(current && hasSignedDocuments(current));
   const savedContacts = current && [
     ["Email", current.email],
     ["Numero telefonico", current.phone ?? practice.phone],
@@ -67,7 +76,9 @@ export function CustomerDocumentsDialog({ practice, user, onClose }: Props) {
       files.forEach(([, file]) => validateBillFile(file));
       try {
         for (const [slot, file] of files) uploaded[slot] = await uploadQuoteBill(file, user, practice.createdBy, practice.sourceId, practice.id);
-        setCurrent(await updateCustomerDocuments(practice.id, current, { ...changes, files: uploaded }));
+        const updated = await updateCustomerDocuments(practice.id, current, { ...changes, files: uploaded });
+        setCurrent(updated);
+        onDocuments(updated);
       } catch (problem) {
         await Promise.allSettled(Object.values(uploaded).map((file) => deleteQuoteBill(file, practice.id)));
         throw problem;
@@ -80,6 +91,27 @@ export function CustomerDocumentsDialog({ practice, user, onClose }: Props) {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Impossibile salvare i documenti cliente.");
     } finally { setBusy(false); }
+  }
+
+  async function completeMove() {
+    setBusy(true);
+    try {
+      if (await onMove()) dialog.current?.close();
+      else setError("Non è stato possibile spostare la pratica. Riprova.");
+    } finally { setBusy(false); }
+  }
+
+  function renderFile(slot: CustomerDocumentSlot) {
+    const label = customerDocumentSlots[slot];
+    const file = current?.files?.[slot];
+    return <div className="customer-document-field" key={slot}>
+      <label>{label}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) =>
+        setSelected({ ...selected, [slot]: event.target.files?.[0] })} /></label>
+      {file && <button className="secondary-button" type="button" title={file.originalName} aria-label={`Scarica ${label}`} onClick={() => {
+        setError("");
+        void downloadQuoteBill(file, customerName, practice.id).catch(() => setError("Impossibile scaricare il documento."));
+      }}><Download size={15} aria-hidden="true" /><span>{file.originalName}</span></button>}
+    </div>;
   }
 
   async function downloadAll() {
@@ -116,20 +148,12 @@ export function CustomerDocumentsDialog({ practice, user, onClose }: Props) {
         : <p role="status">Caricamento…</p>}
     </div> : <form className="customer-documents-body" key={formVersion} onSubmit={(event) => void save(event)}>
       <fieldset disabled={busy || downloading}>
-        <div className="customer-documents-grid">
-          {slots.map((slot) => {
-            const label = customerDocumentSlots[slot];
-            const file = current.files?.[slot];
-            return <div className="customer-document-field" key={slot}>
-              <label>{label}<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(event) =>
-                setSelected({ ...selected, [slot]: event.target.files?.[0] })} /></label>
-              {file && <button className="secondary-button" type="button" title={file.originalName} aria-label={`Scarica ${label}`} onClick={() => {
-                setError("");
-                void downloadQuoteBill(file, customerName, practice.id).catch(() => setError("Impossibile scaricare il documento."));
-              }}><Download size={15} aria-hidden="true" /><span>{file.originalName}</span></button>}
-            </div>;
-          })}
-        </div>
+        <div className="customer-documents-grid">{regularSlots.map(renderFile)}</div>
+        {signedSlots.length > 0 && <div className="customer-documents-signatures">
+          <h3>Documenti firmati</h3>
+          {showSigned && !signaturesReady && <p>Carica CTE e PDA firmate prima di spostare la pratica in Firmati da caricare o Caricati.</p>}
+          <div className="customer-documents-grid">{signedSlots.map(renderFile)}</div>
+        </div>}
         <p className="muted-text">PDF, JPG, PNG o WebP · massimo 10 MB per file.</p>
         <div className="customer-documents-grid">
           <label>Email<input name="email" type="email" maxLength={254} defaultValue={current.email ?? ""} /></label>
@@ -141,6 +165,9 @@ export function CustomerDocumentsDialog({ practice, user, onClose }: Props) {
             <Download size={15} aria-hidden="true" /> {downloading ? "Preparazione ZIP…" : "Scarica tutto"}
           </button>
           <button className="primary-button" type="submit">{busy ? "Salvataggio…" : "Salva documenti cliente"}</button>
+          {pendingStage && <button className="primary-button" type="button" disabled={!signaturesReady} onClick={() => void completeMove()}>
+            Sposta in {quoteBoardStageLabels[pendingStage]}
+          </button>}
         </div>
       </fieldset>
       {notice && <p role="status">{notice}</p>}

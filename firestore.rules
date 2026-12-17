@@ -170,18 +170,35 @@ service cloud.firestore {
     }
 
     match /appData/pendingEnergyQuotes/items/{documentId} {
+      function signedFileReady(fileId) {
+        return fileId is string && fileId.size() > 0 &&
+          get(/databases/$(database)/documents/customerDocuments/$(documentId)/files/$(fileId)).data.ready == true;
+      }
+
+      function canEnterBoardStage() {
+        let stage = request.resource.data.get('boardStage', '');
+        return !(stage in ['firmati', 'caricati']) || hasSignedDocuments();
+      }
+
+      function hasSignedDocuments() {
+        let files = get(/databases/$(database)/documents/customerDocuments/$(documentId)).data.files;
+        return signedFileReady(files.get('signedCte', {}).get('id', '')) &&
+          signedFileReady(files.get('signedPda', {}).get('id', ''));
+      }
+
       allow read: if hasFullDataAccess() || (isPersonalProfile() && resource.data.createdBy == access().id);
-      allow create: if hasFullDataAccess() || (
+      allow create: if canEnterBoardStage() && (hasFullDataAccess() || (
         isPersonalProfile() &&
         request.resource.data.createdBy == access().id &&
         request.resource.data.sourceId == access().sourceId
-      );
-      allow update: if hasFullDataAccess() || (
+      ));
+      allow update: if (request.resource.data.get('boardStage', '') == resource.data.get('boardStage', '') ||
+        canEnterBoardStage()) && (hasFullDataAccess() || (
         isPersonalProfile() &&
         resource.data.createdBy == access().id &&
         request.resource.data.createdBy == access().id &&
         request.resource.data.sourceId == access().sourceId
-      );
+      ));
       allow delete: if hasFullDataAccess() || (
         isPersonalProfile() && resource.data.createdBy == access().id
       );
@@ -204,7 +221,7 @@ service cloud.firestore {
           data.get('phone', '') is string && data.get('phone', '').size() <= 50 &&
           data.get('iban', '') is string && data.get('iban', '').size() <= 34 &&
           data.files is map &&
-          data.files.keys().hasOnly(['identity', 'previousBill', 'cte', 'contract', 'companyRegister']);
+          data.files.keys().hasOnly(['identity', 'previousBill', 'cte', 'contract', 'companyRegister', 'signedCte', 'signedPda']);
       }
 
       allow get: if canAccessPractice();

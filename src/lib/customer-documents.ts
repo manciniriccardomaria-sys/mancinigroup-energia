@@ -1,15 +1,17 @@
 "use client";
 
-import { doc, getDoc, runTransaction } from "firebase/firestore";
+import { doc, getDoc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { firebaseDb, hasFirebaseClientConfig } from "./firebase-client";
-import type { QuoteBillAttachment } from "./types";
+import type { QuoteBillAttachment, QuoteBoardStage } from "./types";
 
 export const customerDocumentSlots = {
   identity: "Documento di identità",
   previousBill: "Bolletta precedente",
   cte: "CTE",
   contract: "Contratto (PDA)",
-  companyRegister: "Visura camerale"
+  companyRegister: "Visura camerale",
+  signedCte: "CTE firmata",
+  signedPda: "PDA firmata"
 } as const;
 
 export type CustomerDocumentSlot = keyof typeof customerDocumentSlots;
@@ -20,13 +22,19 @@ export type CustomerDocuments = {
   files?: Partial<Record<CustomerDocumentSlot, QuoteBillAttachment>>;
 };
 
+export const signedDocumentSlots = ["signedCte", "signedPda"] as const;
+export const stageRequiresSignatures = (stage: QuoteBoardStage) => stage === "firmati" || stage === "caricati";
+export const hasSignedDocuments = (documents: CustomerDocuments) => signedDocumentSlots.every((slot) => Boolean(documents.files?.[slot]?.id));
+export const hasCustomerFiles = (documents: CustomerDocuments) => Object.values(documents.files ?? {}).some((file) => Boolean(file?.id));
+
 const local = () => !hasFirebaseClientConfig() || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_USE_LOCAL_AUTH === "true");
 const localKey = (id: string) => `mg-energia-customer-documents:${id}`;
 const reference = (id: string) => doc(firebaseDb(), "customerDocuments", id);
 
-export async function readCustomerDocuments(id: string): Promise<CustomerDocuments> {
+export async function readCustomerDocuments(id: string, fromServer = false): Promise<CustomerDocuments> {
   if (local()) return JSON.parse(localStorage.getItem(localKey(id)) ?? "{}");
-  return (await getDoc(reference(id))).data() as CustomerDocuments | undefined ?? {};
+  const snapshot = await (fromServer ? getDocFromServer : getDoc)(reference(id));
+  return (snapshot.data() as CustomerDocuments | undefined) ?? {};
 }
 
 export async function updateCustomerDocuments(id: string, previous: CustomerDocuments, changes: CustomerDocuments) {

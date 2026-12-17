@@ -516,6 +516,7 @@ textarea:focus {
 .quote-board-actions { display: flex; flex: none; gap: 3px; }
 .quote-board-icon { width: 29px; height: 29px; padding: 0; }
 .quote-board-icon:focus-within { outline: 2px solid #377bcc; outline-offset: 1px; }
+.quote-board-icon.quote-board-folder-empty { color: #a12222; border-color: #e7bcbc; background: #fff4f4; }
 .quote-board-move { position: relative; }
 .quote-board-move select { position: absolute; inset: 0; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 .quote-board-move:has(select:disabled) { opacity: .5; }
@@ -546,6 +547,8 @@ textarea:focus {
 .customer-document-field .secondary-button { margin-top: 4px; }
 .customer-document-field .secondary-button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .customer-documents-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.customer-documents-signatures { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.customer-documents-signatures h3 { margin: 0; font-size: .9rem; }
 
 @media (max-width: 1000px) {
   .application-navigation { align-items: flex-start; }
