@@ -3371,6 +3371,7 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
   const detailTitleId = useId();
   const [reopened, setReopened] = useState<EnergyQuote>();
   const [preparingId, setPreparingId] = useState<string>();
+  const [editingRequest, setEditingRequest] = useState(false);
   useEffect(() => {
     const dialog = detailDialog.current;
     if (selected && dialog && !dialog.open) dialog.showModal();
@@ -3385,18 +3386,29 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
     .sort((a, b) => b.quoteDate.localeCompare(a.quoteDate) || b.createdAt.localeCompare(a.createdAt));
   if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."} Il preventivo originale resta in archivio.</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={defaultEnergyQuoteInput(reopened.inputSnapshot as Partial<EnergyQuoteInput>)} revisionOf={reopenedPending?.id} /></>;
   if (preparing) return <>
-    <section className="panel print-hidden">
+    <section className={kanban ? "panel quote-board-editor-bar print-hidden" : "panel print-hidden"}>
       <button className="secondary-button" type="button" onClick={() => setPreparingId(undefined)}>{kanban ? "Torna al Kanban" : "Torna ai preventivi"}</button>
-      <h2>{`${preparing.firstName} ${preparing.lastName}`.trim() || "Cliente senza nome"}</h2>
-      {preparing.notes && <p className="pending-quote-note-cell">{preparing.notes}</p>}
-      <QuoteBillAttachments quote={preparing} />
+      {kanban ? <button className="secondary-button" type="button" aria-expanded={editingRequest} onClick={() => setEditingRequest((open) => !open)}>Dati pratica e allegati</button> : <>
+        <h2>{`${preparing.firstName} ${preparing.lastName}`.trim() || "Cliente senza nome"}</h2>
+        {preparing.notes && <p className="pending-quote-note-cell">{preparing.notes}</p>}
+        <QuoteBillAttachments quote={preparing} />
+      </>}
     </section>
+    {kanban && editingRequest && <PendingQuotesPanel store={store} user={user} mutateStore={mutateStore} onPrepare={prepare}
+      requestToEdit={preparing} onCloseRequest={() => setEditingRequest(false)} />}
     <PreventivatoreView key={preparing.id} store={store} user={user} mutateStore={mutateStore}
       pendingQuoteId={preparing.id}
-      initialInput={{ ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
-        phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
+      initialInput={kanban && preparedQuote
+        ? defaultEnergyQuoteInput({
+          ...preparedQuote.inputSnapshot, selectedOfferCode: preparedQuote.selectedOfferCode,
+          firstName: preparedQuote.customerFirstName, lastName: preparedQuote.customerLastName, phone: preparedQuote.customerPhone,
+          commodity: preparedQuote.commodity, customerType: preparedQuote.customerType, sourceId: preparedQuote.sourceId
+        } as Partial<EnergyQuoteInput>)
+        : { ...(preparedQuote ? defaultEnergyQuoteInput(preparedQuote.inputSnapshot as Partial<EnergyQuoteInput>) : createDefaultQuoteInput(false)), firstName: preparing.firstName, lastName: preparing.lastName,
+          phone: preparing.phone, commodity: preparing.commodity, customerType: preparing.customerType, sourceId: preparing.sourceId }} />
   </>;
   function prepare(quote: PendingEnergyQuote) {
+    setEditingRequest(false);
     setPreparingId(quote.id);
     window.scrollTo({ top: 0 });
   }
