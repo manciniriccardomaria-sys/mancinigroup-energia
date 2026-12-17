@@ -37,13 +37,23 @@ export function quoteBoardStage(quote: PendingEnergyQuote, customer?: Customer):
 
 export function setQuoteBoardStage(store: StoreData, user: SessionUser, id: string, stage: QuoteBoardStage) {
   const pending = store.pendingEnergyQuotes.find((quote) => quote.id === id);
-  if (!pending || isPersonalUser(user) || !Object.hasOwn(quoteBoardStageLabels, stage)) throw new Error("Pratica o stato non disponibile.");
+  if (!pending || pending.trashedAt || isPersonalUser(user) || !Object.hasOwn(quoteBoardStageLabels, stage)) throw new Error("Pratica o stato non disponibile.");
   pending.boardStage = stage;
   if (pendingQuoteStatus(pending) !== "convertito") {
     if (stage === "in_coda") pending.status = "da_preventivare";
     if (stage === "preventivati" && pendingQuoteStatus(pending) !== "inviato_alla_fonte") pending.status = "preventivato";
   }
   pending.updatedAt = new Date().toISOString();
+}
+
+export function setQuoteBoardTrashed(store: StoreData, user: SessionUser, id: string, trashed: boolean) {
+  const pending = store.pendingEnergyQuotes.find((quote) => quote.id === id);
+  if (!pending || isPersonalUser(user)) throw new Error("Pratica non disponibile.");
+  if (Boolean(pending.trashedAt) === trashed) return;
+  const now = new Date().toISOString();
+  if (trashed) pending.trashedAt = now;
+  else delete pending.trashedAt;
+  pending.updatedAt = now;
 }
 
 function driveFolderUrl(value: string) {
@@ -62,7 +72,7 @@ export function savePendingQuote(store: StoreData, user: SessionUser, input: Pen
     throw new Error("Fornitura o tipologia cliente non valida.");
   }
   const existing = id ? visiblePendingQuotes(store, user).find((quote) => quote.id === id) : undefined;
-  if (id && !existing) throw new Error("Richiesta non disponibile.");
+  if (id && (!existing || existing.trashedAt)) throw new Error("Richiesta non disponibile.");
   if (existing?.convertedCustomerId && (existing.sourceId !== (isPersonalUser(user) ? user.sourceId : input.sourceId) || existing.commodity !== input.commodity)) {
     throw new Error("Fonte e fornitura di un preventivo convertito non possono essere modificate.");
   }
@@ -100,7 +110,7 @@ export function savePendingQuote(store: StoreData, user: SessionUser, input: Pen
 
 export function setPendingQuoteStatus(store: StoreData, user: SessionUser, id: string, status: PendingQuoteStatus) {
   const pending = visiblePendingQuotes(store, user).find((quote) => quote.id === id);
-  if (!pending || !Object.hasOwn(pendingQuoteStatusLabels, status)) throw new Error("Richiesta o stato non disponibile.");
+  if (!pending || pending.trashedAt || !Object.hasOwn(pendingQuoteStatusLabels, status)) throw new Error("Richiesta o stato non disponibile.");
   if (status === "convertito") throw new Error("Per convertire il preventivo inserisci il POD o PDR.");
   if (pendingQuoteStatus(pending) === "convertito") throw new Error("Il preventivo è già collegato a un contratto.");
   if (status === "inviato_alla_fonte" && !store.sources.some((source) => source.id === pending.sourceId && source.active)) throw new Error("Assegna una fonte attiva prima di segnare il preventivo come inviato.");
@@ -115,8 +125,10 @@ export function completePendingQuote(store: StoreData, user: SessionUser, id: st
   if (!pending || !saved || saved.commodity !== pending.commodity) throw new Error("Richiesta non disponibile.");
   const previousStatus = pendingQuoteStatus(pending);
   pending.completedQuoteId = saved.id;
-  if (previousStatus === "da_preventivare") pending.status = "preventivato";
-  if (pending.boardStage === "in_coda") delete pending.boardStage;
+  if (!pending.trashedAt) {
+    if (previousStatus === "da_preventivare") pending.status = "preventivato";
+    if (pending.boardStage === "in_coda") delete pending.boardStage;
+  }
   saved.pendingQuoteId = pending.id;
   pending.updatedAt = new Date().toISOString();
 }
@@ -149,7 +161,7 @@ export function recordSavedQuoteInBoard(store: StoreData, user: SessionUser, sav
 export function convertPendingQuote(store: StoreData, user: SessionUser, id: string, podPdr: string) {
   if (isPersonalUser(user)) throw new Error("La conversione del contratto è a cura della sede.");
   const pending = visiblePendingQuotes(store, user).find((quote) => quote.id === id);
-  if (!pending || pendingQuoteStatus(pending) === "convertito") throw new Error("Richiesta non disponibile o già convertita.");
+  if (!pending || pending.trashedAt || pendingQuoteStatus(pending) === "convertito") throw new Error("Richiesta non disponibile o già convertita.");
   const code = podPdr.replace(/\s/g, "").toUpperCase();
   if (pending.commodity === "luce" ? !/^IT\d{3}E\d{8}[A-Z0-9]?$/.test(code) : !/^\d{14}$/.test(code)) {
     throw new Error(pending.commodity === "luce" ? "Inserisci un POD valido (es. IT001E12345678)." : "Inserisci un PDR di 14 cifre.");
