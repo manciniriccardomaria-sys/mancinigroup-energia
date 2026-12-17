@@ -111,11 +111,14 @@ export async function readQuoteBill(file: QuoteBillAttachment, practiceId?: stri
 }
 
 export async function downloadQuoteBill(file: QuoteBillAttachment, customerName: string, practiceId?: string) {
-  const blob = await readQuoteBill(file, practiceId);
+  downloadQuoteFile(await readQuoteBill(file, practiceId), `${customerName.trim()} - ${file.originalName}`);
+}
+
+export function downloadQuoteFile(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${customerName.trim()} - ${file.originalName}`.replace(/[/\\]/g, "-");
+  link.download = name.replace(/[/\\]/g, "-");
   document.body.appendChild(link);
   link.click();
   link.remove();

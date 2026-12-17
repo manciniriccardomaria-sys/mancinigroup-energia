@@ -5,12 +5,11 @@ import { AppNavigation } from "./app-navigation";
 import { otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
 import { PendingQuotesPanel } from "./pending-quotes-panel";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
-import { CustomerDocumentsPanel } from "./customer-documents-panel";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
-import { completePendingQuote, matchingSavedQuotes, recordSavedQuoteInBoard, replaceSavedQuoteInBoard, savePendingQuote } from "@/lib/pending-quotes";
+import { matchingSavedQuotes, recordSavedQuoteInBoard, replaceSavedQuoteInBoard } from "@/lib/pending-quotes";
 import {
   ArrowUpRight,
   BadgeEuro,
@@ -3393,7 +3392,7 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
     && (commodity === "tutti" || quote.commodity === commodity)
     && `${savedQuoteName(quote)} ${quote.customerFirstName} ${quote.customerLastName} ${quote.customerPhone ?? ""} ${quote.selectedOfferName} ${quote.sourceName ?? ""}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => b.quoteDate.localeCompare(a.quoteDate) || b.createdAt.localeCompare(a.createdAt));
-  if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."}</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={defaultEnergyQuoteInput(reopened.inputSnapshot as Partial<EnergyQuoteInput>)} revisionOf={reopenedPending?.id} revisionQuoteId={reopened.id} /></>;
+  if (reopened) return <><section className="panel print-hidden"><button className="secondary-button" onClick={() => setReopened(undefined)}>Torna all’archivio</button><p>{reopened.inputSnapshot.calculationModel === "fixed_excel" ? "Nuovo preventivo dai dati salvati con il modello Fisso." : "Nuovo preventivo dai dati salvati: il confronto usa le offerte attive e le variabili attuali."}</p></section><PreventivatoreView key={reopened.id} store={store} user={user} mutateStore={mutateStore} initialInput={defaultEnergyQuoteInput(reopened.inputSnapshot as Partial<EnergyQuoteInput>)} revisionOf={reopenedPending?.id} /></>;
   if (preparing) return <>
     <section className={kanban ? "panel quote-board-editor-bar print-hidden" : "panel print-hidden"}>
       <button className="secondary-button" type="button" onClick={() => setPreparingId(undefined)}>{kanban ? "Torna al Kanban" : "Torna ai preventivi"}</button>
@@ -3493,22 +3492,13 @@ function quoteCustomerIdentity(input: Pick<EnergyQuoteInput, "firstName" | "last
 type QuoteSave = { quote: EnergyQuoteDraft; snapshot: string; identity: string; linkedId?: string; printButton?: HTMLButtonElement };
 type QuoteSavePrompt = QuoteSave & { matches: EnergyQuote[] };
 
-function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuoteId, revisionOf, revisionQuoteId }: ViewProps & {
-  initialInput?: EnergyQuoteInput; pendingQuoteId?: string; revisionOf?: string; revisionQuoteId?: string;
-}) {
+function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuoteId, revisionOf }: ViewProps & { initialInput?: EnergyQuoteInput; pendingQuoteId?: string; revisionOf?: string }) {
   const [saving, setSaving] = useState(false);
-  const [savingDocuments, setSavingDocuments] = useState(false);
   const [savePrompt, setSavePrompt] = useState<QuoteSavePrompt>();
   const saveDialog = useRef<HTMLDialogElement>(null);
   const saveDialogTitleId = useId();
   const lastSavedQuote = useRef<{ snapshot: string; identity: string; pendingId: string }>(undefined);
   const originalRevision = useRef(revisionOf);
-  const [documentPractice, setDocumentPractice] = useState<{ id: string; identity: string } | undefined>(() =>
-    revisionOf && initialInput ? {
-      id: revisionOf,
-      identity: quoteCustomerIdentity({ ...initialInput, sourceId: isPersonalUser(user) ? user.sourceId : initialInput.sourceId })
-    } : undefined);
-  const createdDocumentPractice = useRef<{ practice: PendingEnergyQuote; identity: string }>(undefined);
   useEffect(() => {
     if (savePrompt && !saveDialog.current?.open) saveDialog.current?.showModal();
   }, [savePrompt]);
@@ -3516,29 +3506,6 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     ...(initialInput ?? createDefaultQuoteInput()),
     sourceId: isPersonalUser(user) ? user.sourceId : initialInput?.sourceId
   }));
-  const identity = quoteCustomerIdentity(quoteInput);
-  const documentPracticeId = pendingQuoteId
-    ?? (documentPractice?.identity === identity ? documentPractice.id : undefined);
-  const practiceForDocuments = store.pendingEnergyQuotes.find((item) => item.id === documentPracticeId && !item.trashedAt);
-
-  async function ensureDocumentPractice() {
-    if (createdDocumentPractice.current?.identity === identity) return createdDocumentPractice.current.practice;
-    if (!quoteInput.firstName.trim() || !quoteInput.lastName.trim()) return undefined;
-    let practice: PendingEnergyQuote | undefined;
-    const saved = await mutateStore((draft) => {
-      practice = savePendingQuote(draft, user, {
-        firstName: quoteInput.firstName, lastName: quoteInput.lastName, phone: quoteInput.phone,
-        commodity: quoteInput.commodity, customerType: quoteInput.customerType, sourceId: quoteInput.sourceId
-      });
-      if (revisionQuoteId && initialInput && quoteCustomerIdentity(initialInput) === identity) {
-        completePendingQuote(draft, user, practice.id, revisionQuoteId);
-      }
-    }, "Pratica cliente salvata.");
-    if (saved && practice) {
-      createdDocumentPractice.current = { practice, identity };
-      return practice;
-    }
-  }
   const catalogModelRef = useRef<{ input: EnergyQuoteInput; numbers: Partial<Record<QuoteNumberField, string>> }>(undefined);
   const fixedModelRef = useRef<{ input: EnergyQuoteInput; numbers: Partial<Record<QuoteNumberField, string>> }>(undefined);
   const [quoteNumberInputs, setQuoteNumberInputs] = useState<Partial<Record<QuoteNumberField, string>>>(() => initialInput?.lightBandsComplete
@@ -3667,17 +3634,14 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     try {
       const saved = await mutateStore((draft) => {
         if (replacement) {
-          linkedId = replaceSavedQuoteInBoard(draft, user, plan.quote, replacement, pendingQuoteId ?? (documentPractice?.identity === plan.identity ? documentPractice.id : undefined));
+          linkedId = replaceSavedQuoteInBoard(draft, user, plan.quote, replacement, pendingQuoteId);
         } else {
           const archived = addEnergyQuoteToStore(draft, plan.quote);
           linkedId = recordSavedQuoteInBoard(draft, user, archived, linkedId);
         }
       }, replacement ? "Preventivo sostituito." : "Preventivo salvato.");
       if (!saved) return;
-      if (linkedId) {
-        lastSavedQuote.current = { snapshot: plan.snapshot, identity: plan.identity, pendingId: linkedId };
-        setDocumentPractice({ id: linkedId, identity: plan.identity });
-      }
+      if (linkedId) lastSavedQuote.current = { snapshot: plan.snapshot, identity: plan.identity, pendingId: linkedId };
     } finally {
       setSaving(false);
     }
@@ -3687,7 +3651,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   }
 
   async function saveQuote(printButton?: HTMLButtonElement) {
-    if (!selectedOffer || !quoteReady || saving || savingDocuments || savePrompt) {
+    if (!selectedOffer || !quoteReady || saving || savePrompt) {
       return;
     }
 
@@ -3729,8 +3693,6 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     const identity = quoteCustomerIdentity({ ...quoteInput, sourceId });
     const initialIdentity = initialInput && quoteCustomerIdentity({ ...initialInput, sourceId: isPersonalUser(user) ? user.sourceId : initialInput.sourceId });
     const linkedId = pendingQuoteId
-      ?? (documentPractice?.identity === identity ? documentPractice.id : undefined)
-      ?? (createdDocumentPractice.current?.identity === identity ? createdDocumentPractice.current.practice.id : undefined)
       ?? (lastSavedQuote.current?.identity === identity ? lastSavedQuote.current.pendingId : undefined)
       ?? (initialIdentity === identity ? originalRevision.current : undefined);
     const plan = { quote, snapshot, identity, linkedId, printButton };
@@ -3766,8 +3728,6 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
     fixedModelRef.current = undefined;
     lastSavedQuote.current = undefined;
     originalRevision.current = undefined;
-    createdDocumentPractice.current = undefined;
-    setDocumentPractice(undefined);
   }
 
   return (
@@ -3904,12 +3864,6 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
                 </label>
               </div>
             </div>
-
-            <CustomerDocumentsPanel practice={practiceForDocuments} ensurePractice={ensureDocumentPractice}
-              onBusyChange={setSavingDocuments}
-              onSaved={(practice) => setDocumentPractice({ id: practice.id, identity })}
-              customerKey={pendingQuoteId ?? identity} customerType={quoteInput.customerType}
-              customerName={`${quoteInput.firstName} ${quoteInput.lastName}`.trim()} quotePhone={quoteInput.phone} user={user} />
 
             {isFixedExcel ? <FixedExcelInputs input={quoteInput} offers={offerChoices} selectedOffer={selectedOffer} monthOptions={dynamicMonthOptions}
               onChange={updateQuote} onNumber={updateQuoteNumber}
@@ -4197,15 +4151,15 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
             </div>
 
             <div className="quote-actions">
-              <button className="secondary-button" type="button" disabled={!quoteReady || saving || savingDocuments} onClick={() => void saveQuote()}>
+              <button className="secondary-button" type="button" disabled={!quoteReady || saving} onClick={() => void saveQuote()}>
                 <Save size={18} />
                 Salva
               </button>
-              <button className="print-button" type="button" disabled={!quoteReady || saving || savingDocuments} onClick={(event) => void saveQuote(event.currentTarget)}>
+              <button className="print-button" type="button" disabled={!quoteReady || saving} onClick={(event) => void saveQuote(event.currentTarget)}>
                 <Upload size={18} />
                 Stampa
               </button>
-              <button className="secondary-button quote-clear-button" type="button" disabled={saving || savingDocuments} onClick={clearQuote}>
+              <button className="secondary-button quote-clear-button" type="button" disabled={saving} onClick={clearQuote}>
                 <Eraser size={18} aria-hidden="true" />
                 Pulisci campi
               </button>

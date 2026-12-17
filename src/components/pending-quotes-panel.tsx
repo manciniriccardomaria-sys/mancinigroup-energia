@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { ArrowLeftRight, Calculator, ClipboardList, Flame, FolderOpen, Paperclip, Pencil, Plus, Search, Zap } from "lucide-react";
+import { ArrowLeftRight, Calculator, ClipboardList, Flame, Folder, FolderOpen, Paperclip, Pencil, Plus, Search, Zap } from "lucide-react";
 import { formatDate, normalizePodPdr } from "@/lib/normalize";
 import type { ManagedOffer } from "@/lib/offers";
 import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, visiblePendingQuotes } from "@/lib/pending-quotes";
@@ -10,6 +10,7 @@ import { deleteQuoteBill, MAX_BILL_FILES, uploadQuoteBill, validateBillFile } fr
 import { activeSourcesForUser, isPersonalUser } from "@/lib/view-model";
 import type { EnergyQuote, PendingEnergyQuote, PendingQuoteStatus, QuoteBillAttachment, QuoteBoardStage, SessionUser, StoreData } from "@/lib/types";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
+import { CustomerDocumentsDialog } from "./customer-documents-panel";
 
 type Props = {
   store: StoreData;
@@ -41,6 +42,7 @@ function offerSupplier(quote: EnergyQuote, offer?: ManagedOffer) {
 
 export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban = false, requestToEdit, onCloseRequest }: Props) {
   const [editing, setEditing] = useState<PendingEnergyQuote | "new">();
+  const [documentPractice, setDocumentPractice] = useState<PendingEnergyQuote>();
   const queueDrawer = useRef<HTMLDetailsElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [search, setSearch] = useState("");
@@ -157,6 +159,10 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
           <div className="quote-board-card-header">
             <h3>{name}</h3>
             <div className="quote-board-actions">
+              <button className="icon-button quote-board-icon" type="button" disabled={saving} title="Cartella cliente"
+                aria-label={`Apri cartella cliente di ${name}`} aria-haspopup="dialog" onClick={() => setDocumentPractice(quote)}>
+                <Folder size={15} aria-hidden="true" />
+              </button>
               <button className="icon-button quote-board-icon" type="button" disabled={saving} title={editLabel} aria-label={editLabel} onClick={() => onPrepare(quote)}>
                 <Pencil size={14} aria-hidden="true" />
               </button>
@@ -197,6 +203,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
 
   return (
     <section className={requestToEdit ? "quote-board-request print-hidden" : `panel pending-quotes-panel print-hidden${kanban ? " quote-board-panel" : ""}`} aria-label={kanban ? "Kanban pratiche" : requestToEdit ? "Dati pratica" : undefined} aria-labelledby={kanban || requestToEdit ? undefined : "pending-quotes-title"}>
+      {documentPractice && <CustomerDocumentsDialog key={documentPractice.id} practice={documentPractice} user={user} onClose={() => setDocumentPractice(undefined)} />}
       {!requestToEdit && <div className="section-heading">
         {kanban ? <label className="quote-board-search"><Search size={16} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} type="search" aria-label="Cerca pratica" placeholder="Cerca pratica" /></label> : <div>
           <p className="eyebrow"><ClipboardList size={16} aria-hidden="true" /> Richieste e bollette</p>
