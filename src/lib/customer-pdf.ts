@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument } from "@cantoo/pdf-lib";
 
 type DocumentSource = { originalName: string; read: () => Promise<Blob> };
 
@@ -28,7 +28,8 @@ export async function mergeCustomerPdf(sources: DocumentSource[]): Promise<Blob>
     try {
       const blob = await read();
       if (/\.pdf$/i.test(originalName)) {
-        const source = await PDFDocument.load(await blob.arrayBuffer());
+        // Some PDFs, including chamber of commerce records, are encrypted but open without a password.
+        const source = await PDFDocument.load(await blob.arrayBuffer(), { password: "" });
         if (!source.getPageCount()) throw new Error("PDF senza pagine.");
         const pages = await merged.copyPages(source, source.getPageIndices());
         pages.forEach((page) => merged.addPage(page));
