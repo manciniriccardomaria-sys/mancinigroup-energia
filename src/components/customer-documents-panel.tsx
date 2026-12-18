@@ -21,7 +21,7 @@ type Props = {
   onMove: () => Promise<boolean>;
 };
 
-type FolderField = { slot: CustomerDocumentSlot; supply: CustomerFolderSupply; label: string; shared?: boolean };
+type FolderField = { slot: CustomerDocumentSlot; supply: CustomerFolderSupply; label: string; shared?: boolean; combined?: boolean };
 type FolderFile = { field: FolderField; id: string; originalName: string; read: () => Promise<Blob>; automatic?: boolean };
 
 type ContactKey = Exclude<keyof CustomerDocuments, "files" | "postalPayment" | "propertyTitle">;
@@ -72,13 +72,26 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     sharedField("contract")
   ];
   if (practice.customerType === "BUS" || documentsBySupply.some((item) => item?.files?.companyRegister)) regularFields.push(sharedField("companyRegister"));
+  const signedField = { ...sharedField("signedPda"), combined: true, label: "PDA+CTE Firmata" };
   const signedFields: FolderField[] = [
     sharedField("signedPda"),
     ...supplies.map((supply): FolderField => ({
       slot: "signedCte", supply, label: dual ? `CTE ${supply.practice.commodity === "luce" ? "Luce" : "Gas"} firmata` : "CTE firmata"
     }))
   ];
-  const fields = [...regularFields, ...signedFields];
+  // Both signature slots reference the same upload. Paired folders each own a copy.
+  function signedFiles(merge = false) {
+    const seen = new Set<string>();
+    return signedFields.flatMap((field) => {
+      const files = filesFor(field);
+      return merge && field.slot === "signedPda" ? files.slice(0, 1) : files;
+    }).filter(({ field, id }) => {
+      const key = records?.[field.supply.practice.id]?.files?.[field.slot]?.bundleId ?? id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   const signaturesReady = documentsBySupply.every((item) => item?.files?.signedCte) && documentsBySupply.some((item) => item?.files?.signedPda);
 
   function filesFor(field: FolderField): FolderFile[] {
@@ -114,7 +127,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     ["Email", email], ["Numero telefonico", phone],
     ["IBAN", iban], ["Pagamento", documentsBySupply.some((item) => item?.postalPayment) ? "Bollettino postale" : ""]
   ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join("\n");
-  const hasSavedContent = Boolean(savedContacts || fields.some((field) => filesFor(field).length));
+  const hasSavedContent = Boolean(savedContacts || regularFields.some((field) => filesFor(field).length) || signedFiles().length);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -132,7 +145,8 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
   }, [supplies, retry]);
 
   function filename(field: FolderField, originalName: string) {
-    return customerDocumentFilename(field.slot, field.supply.practice.commodity, field.supply.offerName, customerName, originalName);
+    const combined = field.combined || Boolean(records?.[field.supply.practice.id]?.files?.[field.slot]?.bundleId);
+    return customerDocumentFilename(field.slot, field.supply.practice.commodity, field.supply.offerName, customerName, originalName, combined);
   }
 
   function enqueueSave(key: string, label: string, save: () => Promise<void>) {
@@ -220,18 +234,35 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
   function saveFile(field: FolderField, file: File) {
     setError("");
     enqueueSave(fieldKey(field), field.label, async () => {
-      const owner = field.supply.practice;
-      const previous = latestRecords.current[owner.id].files?.[field.slot];
       validateBillFile(file);
       const renamed = new File([file], filename(field, file.name), { type: file.type });
-      const saved = await uploadQuoteBill(renamed, user, owner.createdBy, owner.sourceId, owner.id);
+      const bundleId = field.combined ? crypto.randomUUID() : undefined;
+      const targets = bundleId ? supplies : [field.supply];
+      const changes: { id: string; changes: CustomerDocuments }[] = [];
+      const rollback: (() => Promise<unknown>)[] = [];
+      const replaced: (() => Promise<unknown>)[] = [];
       try {
-        await saveChanges([{ id: owner.id, changes: { files: { [field.slot]: saved } } }]);
+        for (const { practice: owner } of targets) {
+          const saved = await uploadQuoteBill(renamed, user, owner.createdBy, owner.sourceId, owner.id);
+          rollback.push(() => deleteQuoteBill(saved, owner.id));
+          const bundle = { ...saved, bundleId };
+          const files = bundleId ? { signedPda: bundle, signedCte: bundle } : { [field.slot]: saved };
+          changes.push({ id: owner.id, changes: { files } });
+          const previous = latestRecords.current[owner.id].files;
+          const seen = new Set<string>();
+          for (const slot of Object.keys(files) as CustomerDocumentSlot[]) {
+            const old = previous?.[slot];
+            if (!old || seen.has(old.id)) continue;
+            seen.add(old.id);
+            replaced.push(() => deleteQuoteBill(old, owner.id));
+          }
+        }
+        await saveChanges(changes);
       } catch (problem) {
-        await deleteQuoteBill(saved, owner.id).catch(() => undefined);
+        await Promise.allSettled(rollback.map((remove) => remove()));
         throw problem;
       }
-      if (previous) await deleteQuoteBill(previous, owner.id).catch(() => undefined);
+      await Promise.allSettled(replaced.map((remove) => remove()));
     });
   }
 
@@ -262,7 +293,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
         event.currentTarget.value = "";
         if (file) saveFile(field, file);
       }} /></label>
-      {filesFor(field).map(({ field: savedField, id, originalName, read, automatic }) => {
+      {(field.combined ? signedFiles() : filesFor(field)).map(({ field: savedField, id, originalName, read, automatic }) => {
         const name = filename(savedField, originalName);
         return <button key={id} className="secondary-button" type="button" title={name} aria-label={`Scarica ${automatic ? "CTE del preventivo: " : ""}${name}`} onClick={() => {
           setError("");
@@ -280,7 +311,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
       const { strToU8, zipSync } = await import("fflate");
       const entries: Record<string, Uint8Array> = {};
       if (savedContacts) entries["Dati cliente.txt"] = strToU8(`${customerName}\n${savedContacts}\n`);
-      for (const { field, originalName, read } of fields.flatMap(filesFor)) {
+      for (const { field, originalName, read } of [...regularFields.flatMap(filesFor), ...signedFiles()]) {
         const basename = filename(field, originalName);
         let name = basename;
         for (let copy = 2; Object.hasOwn(entries, name); copy++) name = basename.replace(/(\.[^.]+)?$/, (extension) => `_${copy}${extension}`);
@@ -294,16 +325,14 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
   }
 
   async function mergePdf() {
-    const pda = filesFor(sharedField("signedPda")).slice(0, 1);
-    const ctes = signedFields.filter(({ slot }) => slot === "signedCte").map(filesFor);
     const bills = regularFields.filter(({ slot }) => slot === "previousBill").map((field) => {
       const files = filesFor(field);
       return records?.[field.supply.practice.id]?.files?.previousBill ? files.slice(0, 1) : files;
     });
     const identity = filesFor(sharedField("identity")).slice(0, 1);
-    const groups = [pda, ...ctes, ...bills, identity];
-    if (groups.some((files) => !files.length)) {
-      setError("Per unire il PDF carica la PDA firmata, la CTE firmata e la bolletta di ogni fornitura, e il documento di identità.");
+    const groups = [signedFiles(true), ...bills, identity];
+    if (!signaturesReady || groups.some((files) => !files.length)) {
+      setError("Per unire il PDF carica PDA e CTE firmate in un unico file, le bollette e il documento di identità.");
       return;
     }
     setError(""); setDownloading("pdf");
@@ -352,8 +381,8 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
         <div className="customer-documents-grid">{regularFields.map(renderFile)}</div>
         <div className="customer-documents-signatures">
           <h3>Documenti firmati</h3>
-          {showSigned && !signaturesReady && <p>Carica tutte le CTE firmate e la PDA firmata prima di passare a Firmati da caricare o Caricati.</p>}
-          <div className="customer-documents-grid">{signedFields.map(renderFile)}</div>
+          {!signaturesReady && (showSigned || dual) && <p>Carica un unico file con la PDA e {dual ? "le CTE luce e gas firmate" : "la CTE firmata"}.</p>}
+          <div className="customer-documents-grid">{renderFile(signedField)}</div>
         </div>
         <p className="muted-text">PDF, JPG, PNG o WebP · massimo 10 MB per file.</p>
         <div className="customer-documents-grid">
