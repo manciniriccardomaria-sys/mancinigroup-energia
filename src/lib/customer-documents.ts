@@ -31,7 +31,7 @@ export type CustomerDocuments = {
   postalPayment?: boolean;
   propertyTitle?: PropertyTitle | "";
   propertyTitleDetail?: string;
-  files?: Partial<Record<CustomerDocumentSlot, QuoteBillAttachment>>;
+  files?: Partial<Record<CustomerDocumentSlot, QuoteBillAttachment & { bundleId?: string }>>;
 };
 
 export const stageRequiresSignatures = (stage: QuoteBoardStage) => stage === "firmati" || stage === "caricati";
@@ -69,7 +69,7 @@ function safeFilenamePart(value: string) {
   return value.trim().replace(/\s+/g, " ").replace(/[/\\:*?"<>|\u0000-\u001f]/g, "-").slice(0, 100);
 }
 
-export function customerDocumentFilename(slot: CustomerDocumentSlot, commodity: PendingEnergyQuote["commodity"], offer: string | undefined, customerName: string, originalName: string) {
+export function customerDocumentFilename(slot: CustomerDocumentSlot, commodity: PendingEnergyQuote["commodity"], offer: string | undefined, customerName: string, originalName: string, combined = false) {
   const supply = commodity === "luce" ? "Luce" : "Gas";
   const tariff = offer ? `_${safeFilenamePart(offer)}` : "";
   const prefixes: Record<CustomerDocumentSlot, string> = {
@@ -78,7 +78,7 @@ export function customerDocumentFilename(slot: CustomerDocumentSlot, commodity: 
     signedCte: `CTE_${supply.toUpperCase()}${tariff}_Firmata`, signedPda: "Contratto_Firmato"
   };
   const extension = originalName.match(/\.(pdf|jpe?g|png|webp)$/i)?.[0].toLowerCase() ?? "";
-  return `${prefixes[slot]}_${safeFilenamePart(customerName)}${extension}`;
+  return `${combined ? "PDA+CTE_Firmata" : prefixes[slot]}_${safeFilenamePart(customerName)}${extension}`;
 }
 
 const local = () => !hasFirebaseClientConfig() || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_USE_LOCAL_AUTH === "true");
