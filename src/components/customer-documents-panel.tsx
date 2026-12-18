@@ -330,6 +330,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
       return records?.[field.supply.practice.id]?.files?.previousBill ? files.slice(0, 1) : files;
     });
     const identity = filesFor(sharedField("identity")).slice(0, 1);
+    const companyRegister = filesFor(sharedField("companyRegister")).slice(0, 1);
     const groups = [signedFiles(true), ...bills, identity];
     if (!signaturesReady || groups.some((files) => !files.length)) {
       setError("Per unire il PDF carica PDA e CTE firmate in un unico file, le bollette e il documento di identità.");
@@ -338,7 +339,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     setError(""); setDownloading("pdf");
     try {
       const { mergeCustomerPdf } = await import("@/lib/customer-pdf");
-      downloadQuoteFile(await mergeCustomerPdf(groups.flat()), `Documenti - ${customerName}.pdf`);
+      downloadQuoteFile(await mergeCustomerPdf([...groups.flat(), ...companyRegister]), `Documenti - ${customerName}.pdf`);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Impossibile unire i documenti.");
     } finally { setDownloading(undefined); }
