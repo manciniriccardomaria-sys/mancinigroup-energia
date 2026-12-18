@@ -46,7 +46,7 @@ for (const commodity of ['luce', 'gas']) {
             secondMonthKey: monthCount === 2 ? '2026-08' : '',
             f1Month2: monthCount === 2 ? 25 : 0, f2Month2: monthCount === 2 ? 15 : 0, f3Month2: monthCount === 2 ? 10 : 0,
             consumptionMonth2: monthCount === 2 ? 50 : 0, currentAveragePrice: commodity === 'gas' ? 1 : .4 };
-          const result = calculateEnergyQuote(input, variables, catalog);
+          const result = calculateEnergyQuote(input, variables, [{ ...offer, active: true }]);
           assert.equal(result.ready, true, `${offer.offerEasy}: ${result.warnings}`);
           const terms = offer.met;
           const pcv = metMonthlyPcv(offer, result.source.annualConsumption);

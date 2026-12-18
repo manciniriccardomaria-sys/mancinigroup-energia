@@ -224,13 +224,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE 4 Home Gas Fix 03.12.2026.pdf"
+          "file": "offerte/CTE 4 Home Gas Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX3594HOMEXFIXXGAS5"
+      "code": "026846GNFML46XX3734HOMEXFIXXGAS5"
     },
     {
       "provider": "met",
@@ -238,13 +238,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE 4 Home Gas Fix 24 03.12.2026.pdf"
+          "file": "offerte/CTE 4 Home Gas Fix 24 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX3594HOMEXFIXGAS24"
+      "code": "026846GNFML46XX3734HOMEXFIXGAS24"
     },
     {
       "provider": "met",
@@ -252,13 +252,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE 4 Home Gas Fix 36 03.12.2026.pdf"
+          "file": "offerte/CTE 4 Home Gas Fix 36 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX3594HOMEXFIXGAS36"
+      "code": "026846GNFML46XX3734HOMEXFIXGAS36"
     },
     {
       "provider": "met",
@@ -266,13 +266,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Business Gas Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Business Gas Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359BUSINESSGASFIX"
+      "code": "026846GNFML46XX373BUSINESSGASFIX"
     },
     {
       "provider": "met",
@@ -280,13 +280,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Business Gas Fix 24 mesi 03.12.2026.pdf"
+          "file": "offerte/CTE Business Gas Fix 24 mesi 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359BUSINESSGFIX24"
+      "code": "026846GNFML46XX373BUSINESSGFIX24"
     },
     {
       "provider": "met",
@@ -294,13 +294,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Business Gas Flex 03.12.2026.pdf"
+          "file": "offerte/CTE Business Gas Flex 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359BUSINESSGSFLEX"
+      "code": "026846GNVML46XX373BUSINESSGSFLEX"
     },
     {
       "provider": "met",
@@ -308,13 +308,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE CALENDAR FIX GAS 12 mesi 03.12.2026.pdf"
+          "file": "offerte/CTE CALENDAR FIX GAS 12 mesi 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359CALENDFIXGAS12"
+      "code": "026846GNFML46XX373CALENDFIXGAS12"
     },
     {
       "provider": "met",
@@ -322,13 +322,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE CALENDAR FIX GAS 24 mesi 03.12.2026.pdf"
+          "file": "offerte/CTE CALENDAR FIX GAS 24 mesi 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359CALENDFIXGAS24"
+      "code": "026846GNFML46XX373CALENDFIXGAS24"
     },
     {
       "provider": "met",
@@ -336,13 +336,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE CALENDAR FLEX GAS 03.12.2026.pdf"
+          "file": "offerte/CTE CALENDAR FLEX GAS 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359CALEN_FLEX_GAS"
+      "code": "026846GNVML46XX373CALEN_FLEX_GAS"
     },
     {
       "provider": "met",
@@ -350,13 +350,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE CONDOMINIO DYNAMIC Gas 03.12.2026.pdf"
+          "file": "offerte/CTE CONDOMINIO DYNAMIC Gas 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359CONDXDYNXGASX3"
+      "code": "026846GNVML46XX373CONDXDYNXGASX3"
     },
     {
       "provider": "met",
@@ -364,13 +364,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE DYNAMIC LIGHT Gas 03.12.2026.pdf"
+          "file": "offerte/CTE DYNAMIC LIGHT Gas 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359DYNAMICGSLIGHT"
+      "code": "026846GNVML46XX373DYNAMICGSLIGHT"
     },
     {
       "provider": "met",
@@ -378,13 +378,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Easy Home Gas Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Easy Home Gas Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359EASYHOMEFXGAS4"
+      "code": "026846GNFML46XX373EASYHOMEFXGAS4"
     },
     {
       "provider": "met",
@@ -392,13 +392,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Family Gas Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Family Gas Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359FAMILYXFIXGAS5"
+      "code": "026846GNFML46XX373FAMILYXFIXGAS5"
     },
     {
       "provider": "met",
@@ -406,13 +406,13 @@
       "audience": "residenziale",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Family Gas Flex 03.12.2026.pdf"
+          "file": "offerte/CTE Family Gas Flex 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359FAMILYFLEXGAS5"
+      "code": "026846GNVML46XX373FAMILYFLEXGAS5"
     },
     {
       "provider": "met",
@@ -420,13 +420,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE FLASH 2YOU GAS 03.12.2026.pdf"
+          "file": "offerte/CTE FLASH 2YOU GAS 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359SMEXFLHX2YOUX3"
+      "code": "026846GNVML46XX373SMEXFLHX2YOUX3"
     },
     {
       "provider": "met",
@@ -434,13 +434,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE FLASH 4YOU GAS 03.12.2026.pdf"
+          "file": "offerte/CTE FLASH 4YOU GAS 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359SMEXFLHX4YOUX3"
+      "code": "026846GNVML46XX373SMEXFLHX4YOUX3"
     },
     {
       "provider": "met",
@@ -448,13 +448,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE FLASH ONE GAS 03.12.2026.pdf"
+          "file": "offerte/CTE FLASH ONE GAS 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359FLASHXONEXXXX3"
+      "code": "026846GNVML46XX373FLASHXONEXXXX3"
     },
     {
       "provider": "met",
@@ -462,13 +462,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Home Gas Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Home Gas Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359HOMEXFIXXGASX5"
+      "code": "026846GNFML46XX373HOMEXFIXXGASX5"
     },
     {
       "provider": "met",
@@ -476,13 +476,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE LARGE INDEX GAS 03.12.2026.pdf"
+          "file": "offerte/CTE LARGE INDEX GAS 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359LARGEINDEXXGAS"
+      "code": "026846GNVML46XX373LARGEINDEXXGAS"
     },
     {
       "provider": "met",
@@ -490,13 +490,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE MET Team Gas Fix 03.12.2026.pdf"
+          "file": "offerte/CTE MET Team Gas Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNFML46XX359TEAMXGASXFIXXX"
+      "code": "026846GNFML46XX373TEAMXGASXFIXXX"
     },
     {
       "provider": "met",
@@ -504,13 +504,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "gas",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE SICURO Gas FLEX 03.12.2026.pdf"
+          "file": "offerte/CTE SICURO Gas FLEX 17.12.2026.pdf"
         }
       ],
-      "code": "026846GNVML46XX359SICUROXGSXFLX3"
+      "code": "026846GNVML46XX373SICUROXGSXFLX3"
     },
     {
       "provider": "met",
@@ -518,13 +518,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE 4 Home Power Fix 24 03.12.2026.pdf"
+          "file": "offerte/CTE 4 Home Power Fix 24 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENFML46XX3594HOMEFIXEEMN24"
+      "code": "026846ENFML46XX3734HOMEFIXEEMN24"
     },
     {
       "provider": "met",
@@ -532,13 +532,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE 4 Home Power Fix 36 03.12.2026.pdf"
+          "file": "offerte/CTE 4 Home Power Fix 36 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENFML46XX3594HOMEFIXEEMN36"
+      "code": "026846ENFML46XX3734HOMEFIXEEMN36"
     },
     {
       "provider": "met",
@@ -546,13 +546,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Business Power Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Business Power Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENFFL46XX359BUSINESSXEEFIX"
+      "code": "026846ENFFL46XX373BUSINESSXEEFIX"
     },
     {
       "provider": "met",
@@ -560,13 +560,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Business Power Fix 24 mesi 03.12.2026.pdf"
+          "file": "offerte/CTE Business Power Fix 24 mesi 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENFFL46XX359BUSINESSEFIX24"
+      "code": "026846ENFFL46XX373BUSINESSEFIX24"
     },
     {
       "provider": "met",
@@ -574,13 +574,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Business Power Flex 03.12.2026.pdf"
+          "file": "offerte/CTE Business Power Flex 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENVOL46XX359BUSINESSEEFLEX"
+      "code": "026846ENVOL46XX373BUSINESSEEFLEX"
     },
     {
       "provider": "met",
@@ -588,13 +588,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE CALENDAR FLEX POWER 03.12.2026.pdf"
+          "file": "offerte/CTE CALENDAR FLEX POWER 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENVOL46XX359CAL_FLEX_POWER"
+      "code": "026846ENVOL46XX373CAL_FLEX_POWER"
     },
     {
       "provider": "met",
@@ -602,14 +602,14 @@
       "audience": "residenziale",
       "price": "variabile",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE CER Make Energy Together 03.12.2026.pdf"
+          "file": "offerte/CTE CER Make Energy Together 17.12.2026.pdf"
         }
       ],
       "enrollmentForm": "modelli/Modulo Adesione CER_MAKE ENERGY TOGETHER 13.02.2026.pdf",
-      "code": "026846ESVOL46XX359CERMAKENERTOG2"
+      "code": "026846ESVOL46XX373CERMAKENERTOG2"
     },
     {
       "provider": "met",
@@ -617,13 +617,13 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Family Power Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Family Power Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENFML46XX359FAMFIXEEXMONX5"
+      "code": "026846ENFML46XX373FAMFIXEEXMONX5"
     },
     {
       "provider": "met",
@@ -631,13 +631,13 @@
       "audience": "residenziale",
       "price": "variabile",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Family Power Flex 03.12.2026.pdf"
+          "file": "offerte/CTE Family Power Flex 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENVOL46XX359FAMILYFLEXEEX5"
+      "code": "026846ENVOL46XX373FAMILYFLEXEEX5"
     },
     {
       "provider": "met",
@@ -645,13 +645,13 @@
       "audience": "business",
       "price": "variabile",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE FLASH ONE SPECIAL POWER 03.12.2026.pdf"
+          "file": "offerte/CTE FLASH ONE SPECIAL POWER 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENVOL46XX359FLASHXSPEC1022"
+      "code": "026846ENVOL46XX373FLASHXSPEC1022"
     },
     {
       "provider": "met",
@@ -659,13 +659,13 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-03",
+      "validFrom": "2026-12-17",
       "documents": [
         {
-          "file": "offerte/CTE Sicuro Power Fix 03.12.2026.pdf"
+          "file": "offerte/CTE Sicuro Power Fix 17.12.2026.pdf"
         }
       ],
-      "code": "026846ENFFL46XX359SICUROXFIXXEEX"
+      "code": "026846ENFFL46XX373SICUROXFIXXEEX"
     }
   ],
   "history": [
@@ -675,6 +675,198 @@
       "file": "storico/ALPERIA_SMILE_SAFETY_CTE.pdf",
       "validFrom": "2026-11-11",
       "validUntil": "2026-11-24"
+    },
+    {
+      "code": "026846GNFML46XX3594HOMEXFIXXGAS5",
+      "provider": "met",
+      "file": "offerte/CTE 4 Home Gas Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX3594HOMEXFIXGAS24",
+      "provider": "met",
+      "file": "offerte/CTE 4 Home Gas Fix 24 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX3594HOMEXFIXGAS36",
+      "provider": "met",
+      "file": "offerte/CTE 4 Home Gas Fix 36 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359BUSINESSGASFIX",
+      "provider": "met",
+      "file": "offerte/CTE Business Gas Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359BUSINESSGFIX24",
+      "provider": "met",
+      "file": "offerte/CTE Business Gas Fix 24 mesi 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359BUSINESSGSFLEX",
+      "provider": "met",
+      "file": "offerte/CTE Business Gas Flex 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359CALENDFIXGAS12",
+      "provider": "met",
+      "file": "offerte/CTE CALENDAR FIX GAS 12 mesi 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359CALENDFIXGAS24",
+      "provider": "met",
+      "file": "offerte/CTE CALENDAR FIX GAS 24 mesi 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359CALEN_FLEX_GAS",
+      "provider": "met",
+      "file": "offerte/CTE CALENDAR FLEX GAS 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359CONDXDYNXGASX3",
+      "provider": "met",
+      "file": "offerte/CTE CONDOMINIO DYNAMIC Gas 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359DYNAMICGSLIGHT",
+      "provider": "met",
+      "file": "offerte/CTE DYNAMIC LIGHT Gas 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359EASYHOMEFXGAS4",
+      "provider": "met",
+      "file": "offerte/CTE Easy Home Gas Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359FAMILYXFIXGAS5",
+      "provider": "met",
+      "file": "offerte/CTE Family Gas Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359FAMILYFLEXGAS5",
+      "provider": "met",
+      "file": "offerte/CTE Family Gas Flex 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359SMEXFLHX2YOUX3",
+      "provider": "met",
+      "file": "offerte/CTE FLASH 2YOU GAS 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359SMEXFLHX4YOUX3",
+      "provider": "met",
+      "file": "offerte/CTE FLASH 4YOU GAS 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359FLASHXONEXXXX3",
+      "provider": "met",
+      "file": "offerte/CTE FLASH ONE GAS 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359HOMEXFIXXGASX5",
+      "provider": "met",
+      "file": "offerte/CTE Home Gas Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359LARGEINDEXXGAS",
+      "provider": "met",
+      "file": "offerte/CTE LARGE INDEX GAS 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNFML46XX359TEAMXGASXFIXXX",
+      "provider": "met",
+      "file": "offerte/CTE MET Team Gas Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846GNVML46XX359SICUROXGSXFLX3",
+      "provider": "met",
+      "file": "offerte/CTE SICURO Gas FLEX 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENFML46XX3594HOMEFIXEEMN24",
+      "provider": "met",
+      "file": "offerte/CTE 4 Home Power Fix 24 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENFML46XX3594HOMEFIXEEMN36",
+      "provider": "met",
+      "file": "offerte/CTE 4 Home Power Fix 36 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENFFL46XX359BUSINESSXEEFIX",
+      "provider": "met",
+      "file": "offerte/CTE Business Power Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENFFL46XX359BUSINESSEFIX24",
+      "provider": "met",
+      "file": "offerte/CTE Business Power Fix 24 mesi 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENVOL46XX359BUSINESSEEFLEX",
+      "provider": "met",
+      "file": "offerte/CTE Business Power Flex 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENVOL46XX359CAL_FLEX_POWER",
+      "provider": "met",
+      "file": "offerte/CTE CALENDAR FLEX POWER 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ESVOL46XX359CERMAKENERTOG2",
+      "provider": "met",
+      "file": "offerte/CTE CER Make Energy Together 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENFML46XX359FAMFIXEEXMONX5",
+      "provider": "met",
+      "file": "offerte/CTE Family Power Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENVOL46XX359FAMILYFLEXEEX5",
+      "provider": "met",
+      "file": "offerte/CTE Family Power Flex 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENVOL46XX359FLASHXSPEC1022",
+      "provider": "met",
+      "file": "offerte/CTE FLASH ONE SPECIAL POWER 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
+    },
+    {
+      "code": "026846ENFFL46XX359SICUROXFIXXEEX",
+      "provider": "met",
+      "file": "offerte/CTE Sicuro Power Fix 03.12.2026.pdf",
+      "validFrom": "2026-12-03"
     }
   ]
 }
