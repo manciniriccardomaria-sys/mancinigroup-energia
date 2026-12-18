@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => {
   module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
   }).outputText, filename);
 };
 
@@ -12,6 +12,7 @@ const { defaultQuoteOffers, normalizeManagedOffers } = require('../src/lib/offer
 const { metOfferCatalog } = require('../src/lib/met-offers.ts');
 const { normalizeStore, addEnergyQuoteToStore } = require('../src/lib/client-store.ts');
 const { calculateMetOffer, metMonthlyPcv } = require('../src/lib/met-calculator.ts');
+const { findQuoteCte, hasQuoteCte } = require('../src/lib/quote-cte.ts');
 const { resolveMetAgencyOffer } = require('../src/lib/agency-commissions.ts');
 const { estimateFrontlineSplit } = require('../src/lib/frontline-commission-estimate.ts');
 
@@ -30,9 +31,10 @@ const base = defaultEnergyQuoteInput({
 const quote = (offer, input = {}, refs = variables) => calculateEnergyQuote({
   ...base, commodity: offer.commodity, customerType: offer.customerType,
   selectedOfferCode: offer.code, ...input
-}, refs, [offer]);
+}, refs, [{ ...offer, active: true }]);
 
 assert.equal(metOfferCatalog.length, 62);
+assert.equal(metOfferCatalog.filter(offer => offer.active !== false).length, 32);
 assert.equal(metOfferCatalog.filter(offer => offer.commodity === 'luce').length, 29);
 assert.equal(metOfferCatalog.filter(offer => offer.commodity === 'gas').length, 33);
 assert.equal(new Set(metOfferCatalog.map(offer => offer.code)).size, 62);
@@ -40,8 +42,17 @@ assert.equal(new Set(metOfferCatalog.map(offer => offer.met.sourceFile)).size, 6
 
 for (const offer of metOfferCatalog) {
   assert.match(offer.code, /^026846[A-Z0-9_]+$/);
-  assert.match(offer.met.sourceFile, /03\.12\.2026\.pdf$/);
-  assert.equal(offer.met.conditionDate, '2026-12-03');
+  const current = offer.active !== false;
+  assert.ok(offer.met.sourceFile.endsWith(current ? '17.12.2026.pdf' : '03.12.2026.pdf'));
+  assert.equal(offer.met.conditionDate, current ? '2026-12-17' : '2026-12-03');
+  if (current) {
+    const attachment = findQuoteCte({ selectedOfferCode: offer.code, quoteDate: '2026-12-18' }, offer);
+    assert.deepEqual(attachment, { provider: 'met', file: `offerte/${offer.met.sourceFile}` });
+    const oldCode = offer.code.replace('46XX373', '46XX359');
+    const historical = findQuoteCte({ selectedOfferCode: oldCode, quoteDate: '2026-12-16' });
+    assert.ok(hasQuoteCte(historical));
+    assert.equal(historical.file, attachment.file.replace('17.12.2026', '03.12.2026'));
+  }
   const result = quote(offer, { cerMember: true });
   assert.equal(result.ready, true, `${offer.offerEasy}: ${result.warnings}`);
   assert.ok(Number.isFinite(result.selectedOffer.quotaConsumi), offer.offerEasy);
@@ -49,7 +60,7 @@ for (const offer of metOfferCatalog) {
 }
 
 const familyLight = find('FAMILY POWER FIX');
-close(quote(familyLight).selectedOffer.quotaConsumi, 100 * (.2298 + .02 + .01 * 1.1 + .0014));
+close(quote(familyLight).selectedOffer.quotaConsumi, 100 * (.2085 + .02 + .01 * 1.1 + .0014));
 assert.equal(quote(familyLight).selectedOffer.pcv, 4.5);
 assert.equal(quote(find('FAMILY POWER FLEX')).selectedOffer.pcv, 3.5);
 assert.equal(quote(find('FAMILY GAS FLEX')).selectedOffer.pcv, 4.5);
@@ -59,15 +70,15 @@ assert.equal(quote(find('TEAM GAS FLEX')).selectedOffer.pcv, 0);
 assert.equal(quote(find('TEAM POWER FIX')).selectedOffer.pcv, 0);
 
 const businessPower = find('BUSINESS POWER FIX 24 MESI');
-assert.deepEqual(businessPower.fixedPrices, { f1: .1997, f2: .2072, f3: .1841 });
-const businessEnergy = (20 * .1997 + 30 * .2072 + 50 * .1841) * 1.1;
+assert.deepEqual(businessPower.fixedPrices, { f1: .1868, f2: .1914, f3: .1727 });
+const businessEnergy = (20 * .1868 + 30 * .1914 + 50 * .1727) * 1.1;
 close(quote(businessPower).selectedOffer.quotaConsumi, businessEnergy + 100 * (.02 + .011 + .002 + .02 * .18));
 assert.equal(quote(businessPower, { lightBandsComplete: false }).ready, false);
 assert.equal(quote(businessPower, { lightConsumptionMode: 'totale' }).ready, false);
 
 const businessGas = find('BUSINESS GAS FIX 24 MESI');
-close(quote(businessGas).selectedOffer.quotaConsumi, 100 * (.795 + .0356 + .02 + .02 * .6));
-close(quote(businessGas, { gasPcs: .03852 * 1.1 }).selectedOffer.quotaConsumi, 100 * ((.795 + .0356 + .02) * 1.1 + .02 * .6));
+close(quote(businessGas).selectedOffer.quotaConsumi, 100 * (.707 + .0356 + .02 + .02 * .6));
+close(quote(businessGas, { gasPcs: .03852 * 1.1 }).selectedOffer.quotaConsumi, 100 * ((.707 + .0356 + .02) * 1.1 + .02 * .6));
 close(quote(find('BUSINESS GAS FLEX')).selectedOffer.quotaConsumi, 100 * (.6 + .07 + .01 + .0356 + .02 + .02 * .6));
 assert.equal(quote(find('BUSINESS GAS FLEX'), {}, variables.filter(item => item.key !== 'psv')).ready, false);
 
@@ -95,7 +106,7 @@ const delta = .18 - .159;
 close(quote(dynamicPower).selectedOffer.quotaConsumi,
   (20 * (.1915 + delta) + 30 * (.2047 + delta) + 50 * (.1787 + delta)) * 1.1 + 100 * (.02 + .011 + .002));
 const condoGas = find('CONDOMINIO DYNAMIC GAS');
-close(quote(condoGas).selectedOffer.quotaConsumi, 100 * (.803 + .6 - .52 + .02 + .0356));
+close(quote(condoGas).selectedOffer.quotaConsumi, 100 * (.676 + .6 - .4 + .02 + .0356));
 assert.equal(metMonthlyPcv(condoGas, 49999), 31);
 assert.equal(metMonthlyPcv(condoGas, 50000), 23);
 assert.equal(quote(condoGas).selectedOffer.pcv, 31);
@@ -147,10 +158,12 @@ close(proQuote.selectedOffer.quotaConsumi, 100 * (.1247 + .02 + .011 + .0014));
 assert.ok(proQuote.selectedOffer.annualSaving > 0);
 const agf = offers.find(offer => offer.code.startsWith('AGF_'));
 const normalized = normalizeManagedOffers([legacy, legacyCustom, legacyProPower, legacyProGas,
-  { ...familyLight, id: 'duplicate', active: false }, { ...agf, active: false }]);
+  { ...familyLight, id: 'duplicate', active: false },
+  { ...familyLight, code: familyLight.code.replace('46XX373', '46XX359'), active: true }, { ...agf, active: false }]);
 assert.equal(normalized.filter(offer => offer.supplier === 'MET').length, 62);
 assert.ok(!normalized.some(offer => [legacy.code, legacyCustom.code, legacyProPower.code, legacyProGas.code].includes(offer.code)));
 assert.equal(normalized.find(offer => offer.id === familyLight.code).active, false);
+assert.ok(!normalized.some(offer => offer.code === familyLight.code.replace('46XX373', '46XX359')));
 assert.equal(normalized.find(offer => offer.id === agf.id).active, false);
 
 const store = normalizeStore({});
