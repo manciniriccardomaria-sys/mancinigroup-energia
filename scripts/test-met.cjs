@@ -12,7 +12,7 @@ const { defaultQuoteOffers, normalizeManagedOffers } = require('../src/lib/offer
 const { metOfferCatalog } = require('../src/lib/met-offers.ts');
 const { normalizeStore, addEnergyQuoteToStore } = require('../src/lib/client-store.ts');
 const { calculateMetOffer, metMonthlyPcv } = require('../src/lib/met-calculator.ts');
-const { findQuoteCte, hasQuoteCte } = require('../src/lib/quote-cte.ts');
+const { findQuoteCte, hasQuoteCte, resolveQuoteCte } = require('../src/lib/quote-cte.ts');
 const { resolveMetAgencyOffer } = require('../src/lib/agency-commissions.ts');
 const { estimateFrontlineSplit } = require('../src/lib/frontline-commission-estimate.ts');
 
@@ -58,6 +58,17 @@ for (const offer of metOfferCatalog) {
   assert.ok(Number.isFinite(result.selectedOffer.quotaConsumi), offer.offerEasy);
   assert.equal(result.selectedOffer.commissionKnown, false);
 }
+
+const safety = defaultQuoteOffers().find(offer => offer.code === '045427ENFML01XX5985831X261211XVE');
+const safetyQuote = { selectedOfferCode: safety.code, quoteDate: '2026-12-19' };
+const safetyCte = { provider: 'alperia', file: `offerte/${safety.alperia.sourceFile}` };
+assert.deepEqual(resolveQuoteCte(safetyQuote), safetyCte);
+assert.deepEqual(findQuoteCte(safetyQuote, {
+  ...safety, alperia: { ...safety.alperia, sourceFile: 'renamed.pdf' }
+}), safetyCte);
+assert.equal(resolveQuoteCte({ ...safetyQuote, quoteDate: '2026-12-23' }), undefined);
+const savedSafety = addEnergyQuoteToStore(normalizeStore({}), safetyQuote);
+assert.deepEqual(savedSafety.cteAttachment, safetyCte);
 
 const familyLight = find('FAMILY POWER FIX');
 close(quote(familyLight).selectedOffer.quotaConsumi, 100 * (.2085 + .02 + .01 * 1.1 + .0014));

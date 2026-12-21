@@ -1,4 +1,4 @@
-import catalog from "../../data/cte-contracts.json";
+import * as catalog from "../../data/cte-contracts.json";
 import type { OfferCatalogItem } from "./offers";
 import type { EnergyQuote, QuoteCteAttachment } from "./types";
 
@@ -69,14 +69,17 @@ export function findQuoteCte(quote: CteQuote, tariff?: OfferCatalogItem, supplyZ
     (!document.zoneCode || document.zoneCode === supplyZone));
   const source = tariff?.met?.sourceFile ?? tariff?.alperia?.sourceFile;
   const captureDate = (quote.updatedAt ?? quote.createdAt)?.slice(0, 10) ?? quote.quoteDate;
-  const matches = source
-    ? versions.filter((document) => {
-        const requestedFile = document.zoneCode ? source.replace(/_[A-Z]{3}\.pdf$/, `_${document.zoneCode}.pdf`) : source;
-        return document.file.endsWith(`/${requestedFile}`);
-      })
-    : versions.filter((document) => !document.validFrom || document.validFrom <= captureDate);
-  const dated = matches.filter((document) => (!document.validFrom || document.validFrom <= quote.quoteDate) &&
-     (!document.validUntil || quote.quoteDate <= document.validUntil));
-  const match = matches.length === 1 ? matches[0] : dated.length === 1 ? dated[0] : undefined;
+  const named = source ? versions.filter((document) => {
+    const requestedFile = document.zoneCode ? source.replace(/_[A-Z]{3}\.pdf$/, `_${document.zoneCode}.pdf`) : source;
+    return document.file.endsWith(`/${requestedFile}`);
+  }) : [];
+  const candidates = named.length ? named : versions.filter((document) => !document.validFrom || document.validFrom <= captureDate);
+  const dated = candidates.filter((document) => (!document.validFrom || document.validFrom <= quote.quoteDate) &&
+    (!document.validUntil || quote.quoteDate <= document.validUntil));
+  const match = named.length === 1 ? named[0] : dated.length === 1 ? dated[0] : undefined;
   return match && { provider: match.provider, file: match.file };
+}
+
+export function resolveQuoteCte(quote: CteQuote & { cteAttachment?: QuoteCteAttachment }) {
+  return quote.cteAttachment ?? findQuoteCte(quote);
 }

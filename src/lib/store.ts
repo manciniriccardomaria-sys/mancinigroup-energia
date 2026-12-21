@@ -1,3 +1,4 @@
+import { resolveQuoteCte } from "./quote-cte";
 import { associateCustomerPhones } from "./customer-phone";
 import { defaultQuoteOffers, normalizeManagedOffers } from "./offers";
 import "server-only";
@@ -1574,8 +1575,10 @@ export async function upsertMarketVariable(input: {
 export async function addEnergyQuote(input: Omit<EnergyQuote, "id" | "createdAt">) {
   const store = await readStore();
   const createdAt = new Date().toISOString();
+  const cteAttachment = resolveQuoteCte(input);
   const quote: EnergyQuote = {
     ...input,
+    ...(cteAttachment && { cteAttachment }),
     id: `quote_${randomUUID()}`,
     createdAt
   };

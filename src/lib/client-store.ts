@@ -1,3 +1,4 @@
+import { resolveQuoteCte } from "./quote-cte";
 import { associateCustomerPhones } from "./customer-phone";
 import { defaultQuoteOffers, normalizeManagedOffers } from "./offers";
 import { energyQuoteName } from "./quote-name";
@@ -1056,8 +1057,10 @@ export function upsertMarketVariableToStore(
 }
 
 export function addEnergyQuoteToStore(store: StoreData, input: Omit<EnergyQuote, "id" | "createdAt">) {
+  const cteAttachment = resolveQuoteCte(input);
   const saved = {
     ...input,
+    ...(cteAttachment && { cteAttachment }),
     name: energyQuoteName(input.commodity, input.customerFirstName, input.customerLastName),
     id: randomId("quote"),
     createdAt: nowIso()

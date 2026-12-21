@@ -8,7 +8,7 @@ import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
 import { CteContractsView } from "./cte-contracts-view";
 import { CteDocumentButton } from "./cte-document-button";
-import { cteZonesForOffer, findQuoteCte, hasQuoteCte, savedQuoteCteZone } from "@/lib/quote-cte";
+import { cteZonesForOffer, findQuoteCte, hasQuoteCte, resolveQuoteCte, savedQuoteCteZone } from "@/lib/quote-cte";
 import { EnergyCallCalendar } from "./energy-call-calendar";
 import { AgencyCommissionView } from "./agency-commission-view";
 import { estimateAgencyQuoteCommission } from "@/lib/agency-commissions";
@@ -3443,7 +3443,7 @@ function SavedQuotesView({ store, user, mutateStore, kanban = false }: ViewProps
       customerType: selected.customerType, offerEasy: selected.selectedOfferName,
     }, selected.annualConsumption, store.agencyCommissionTariffs,
   ) : undefined;
-  const archivedCte = selected?.cteAttachment;
+  const archivedCte = selected && resolveQuoteCte(selected);
   const detail = selected && <>
     <p>Data: {formatDate(selected.quoteDate)}</p>
     <div className="operations-detail"><p>Telefono: <strong>{selected.customerPhone || "—"}</strong></p><p>Fonte: <strong>{selected.sourceName || "—"}</strong></p>

@@ -7,7 +7,7 @@ import { formatDate, normalizePodPdr, supplyAddressLines } from "@/lib/normalize
 import { folderIsComplete, readCustomerDocuments, stageRequiresSignatures, summarizeCustomerDocuments, type FolderSummary } from "@/lib/customer-documents";
 import type { ManagedOffer } from "@/lib/offers";
 import { convertPendingQuote, pendingQuoteStatus, pendingQuoteStatusLabels, quoteBoardStage, quoteBoardStageLabels, savePendingQuote, setPendingQuoteStatus, setQuoteBoardStage, visiblePendingQuotes } from "@/lib/pending-quotes";
-import { hasQuoteCte } from "@/lib/quote-cte";
+import { hasQuoteCte, resolveQuoteCte } from "@/lib/quote-cte";
 import { deleteQuoteBill, MAX_BILL_FILES, uploadQuoteBill, validateBillFile } from "@/lib/quote-bill-files";
 import { activeSourcesForUser, isPersonalUser } from "@/lib/view-model";
 import type { EnergyQuote, PendingEnergyQuote, PendingQuoteStatus, QuoteBillAttachment, QuoteBoardStage, SessionUser, StoreData } from "@/lib/types";
@@ -278,7 +278,7 @@ export function PendingQuotesPanel({ store, user, mutateStore, onPrepare, kanban
       const key = partner ? [quote.id, partner.id].sort().join(":") : supplier && address && identity
         ? JSON.stringify([supplier, identity, normalizedIdentity(address), quote.customerType, quote.sourceId ?? "", stage === "ko"]) : quote.id;
       const existing = grouped.get(key) ?? [];
-      existing.push({ practice: quote, stage, supplier, offerName: saved?.selectedOfferName, cteAttachment: saved?.cteAttachment });
+      existing.push({ practice: quote, stage, supplier, offerName: saved?.selectedOfferName, cteAttachment: saved && resolveQuoteCte(saved) });
       grouped.set(key, existing);
     }
     for (const group of grouped.values()) {
