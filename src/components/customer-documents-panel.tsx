@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Download, Files, FolderOpen, X } from "lucide-react";
+import { Download, Eye, Files, FolderOpen, X } from "lucide-react";
+import { CustomerFilePreview, type PreviewFile } from "./customer-file-preview";
 import { supplyAddressLines } from "@/lib/normalize";
 import { customerDocumentFilename, customerDocumentSlots, propertyTitleLabels, readCustomerDocuments, updateCustomerFolders, type CustomerDocuments, type CustomerDocumentSlot, type PropertyTitle } from "@/lib/customer-documents";
 import { quoteBoardStageLabels } from "@/lib/pending-quotes";
@@ -44,6 +45,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState<"zip" | "pdf">();
+  const [preview, setPreview] = useState<PreviewFile>();
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const primaryRecord = records?.[practice.id];
@@ -295,11 +297,18 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
       }} /></label>
       {(field.combined ? signedFiles() : filesFor(field)).map(({ field: savedField, id, originalName, read, automatic }) => {
         const name = filename(savedField, originalName);
-        return <button key={id} className="secondary-button" type="button" title={name} aria-label={`Scarica ${automatic ? "CTE del preventivo: " : ""}${name}`} onClick={() => {
-          setError("");
-          void read().then((blob) => downloadQuoteFile(blob, name))
-            .catch(() => setError("Impossibile scaricare il documento."));
-        }}><Download size={15} aria-hidden="true" /><span>{automatic ? "CTE del preventivo" : name}</span></button>;
+        return <div key={id} className="customer-document-file">
+          <span className="customer-document-name" title={name}>{automatic ? "CTE del preventivo" : name}</span>
+          <div className="customer-document-file-actions">
+            <button className="secondary-button" type="button" aria-label={`Anteprima di ${name}`} aria-haspopup="dialog"
+              onClick={() => setPreview({ name, read })}><Eye size={15} aria-hidden="true" /> Anteprima</button>
+            <button className="secondary-button" type="button" aria-label={`Scarica ${name}`} onClick={() => {
+              setError("");
+              void read().then((blob) => downloadQuoteFile(blob, name))
+                .catch(() => setError("Impossibile scaricare il documento."));
+            }}><Download size={15} aria-hidden="true" /> Scarica</button>
+          </div>
+        </div>;
       })}
     </div>;
   }
@@ -345,7 +354,8 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
     } finally { setDownloading(undefined); }
   }
 
-  return <dialog ref={dialog} className="panel saved-quote-dialog customer-documents-dialog print-hidden" aria-labelledby={titleId}
+  return <>
+  <dialog ref={dialog} className="panel saved-quote-dialog customer-documents-dialog print-hidden" aria-labelledby={titleId}
     onClose={onClose} onCancel={(event) => { event.preventDefault(); void closeFolder(); }}>
     <header className="customer-documents-heading">
       <div>
@@ -411,5 +421,7 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
       {Object.entries(saveErrors).map(([key, message]) => <p key={key} role="alert">{message}</p>)}
       {error && <p role="alert">{error}</p>}
     </form>}
-  </dialog>;
+  </dialog>
+  {preview && <CustomerFilePreview file={preview} onClose={() => setPreview(undefined)} />}
+  </>;
 }
