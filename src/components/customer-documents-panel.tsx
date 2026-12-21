@@ -296,15 +296,15 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
         if (file) saveFile(field, file);
       }} /></label>
       {(field.combined ? signedFiles() : filesFor(field)).map(({ field: savedField, id, originalName, read, automatic }) => {
-        const name = filename(savedField, originalName);
+        const downloadName = filename(savedField, originalName);
         return <div key={id} className="customer-document-file">
-          <span className="customer-document-name" title={name}>{automatic ? "CTE del preventivo" : name}</span>
+          <span className="customer-document-name" title={originalName}>{automatic ? "CTE del preventivo" : originalName}</span>
           <div className="customer-document-file-actions">
-            <button className="secondary-button" type="button" aria-label={`Anteprima di ${name}`} aria-haspopup="dialog"
-              onClick={() => setPreview({ name, read })}><Eye size={15} aria-hidden="true" /> Anteprima</button>
-            <button className="secondary-button" type="button" aria-label={`Scarica ${name}`} onClick={() => {
+            <button className="secondary-button" type="button" aria-label={`Anteprima di ${originalName}`} aria-haspopup="dialog"
+              onClick={() => setPreview({ name: originalName, downloadName, read })}><Eye size={15} aria-hidden="true" /> Anteprima</button>
+            <button className="secondary-button" type="button" aria-label={`Scarica ${originalName}`} onClick={() => {
               setError("");
-              void read().then((blob) => downloadQuoteFile(blob, name))
+              void read().then((blob) => downloadQuoteFile(blob, downloadName))
                 .catch(() => setError("Impossibile scaricare il documento."));
             }}><Download size={15} aria-hidden="true" /> Scarica</button>
           </div>

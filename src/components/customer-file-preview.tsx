@@ -6,7 +6,7 @@ import { Download, X } from "lucide-react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { downloadQuoteFile } from "@/lib/quote-bill-files";
 
-export type PreviewFile = { name: string; read: () => Promise<Blob> };
+export type PreviewFile = { name: string; downloadName: string; read: () => Promise<Blob> };
 type Preview = { pdf: PDFDocumentProxy } | { imageUrl: string };
 
 export function CustomerFilePreview({ file, onClose }: { file: PreviewFile; onClose: () => void }) {
@@ -66,7 +66,7 @@ export function CustomerFilePreview({ file, onClose }: { file: PreviewFile; onCl
     <header className="customer-file-preview-heading">
       <h2 id={titleId}>{file.name}</h2>
       <button className="secondary-button" type="button" disabled={!blob} onClick={() => {
-        if (blob) downloadQuoteFile(blob, file.name);
+        if (blob) downloadQuoteFile(blob, file.downloadName);
       }}><Download size={16} aria-hidden="true" /> Scarica</button>
       <button className="icon-button" type="button" aria-label="Chiudi anteprima" autoFocus
         onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button>
