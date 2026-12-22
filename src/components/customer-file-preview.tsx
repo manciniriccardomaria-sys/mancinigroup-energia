@@ -65,9 +65,9 @@ export function CustomerFilePreview({ file, onClose }: { file: PreviewFile; onCl
   return <dialog ref={dialog} className="panel saved-quote-dialog customer-file-preview print-hidden" aria-labelledby={titleId} onClose={onClose}>
     <header className="customer-file-preview-heading">
       <h2 id={titleId}>{file.name}</h2>
-      <button className="secondary-button" type="button" disabled={!blob} onClick={() => {
+      <button className="icon-button" type="button" title="Scarica" aria-label={`Scarica ${file.name}`} disabled={!blob} onClick={() => {
         if (blob) downloadQuoteFile(blob, file.downloadName);
-      }}><Download size={16} aria-hidden="true" /> Scarica</button>
+      }}><Download size={16} aria-hidden="true" /></button>
       <button className="icon-button" type="button" aria-label="Chiudi anteprima" autoFocus
         onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button>
     </header>

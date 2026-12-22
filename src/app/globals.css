@@ -577,7 +577,11 @@ textarea:focus {
   font-size: clamp(.85rem, 3vw, 1.15rem);
   overflow-wrap: anywhere;
 }
-.customer-file-preview-heading .secondary-button { min-height: 36px; padding: 6px 8px; }
+.customer-file-preview-heading .icon-button:disabled {
+  border-color: var(--line);
+  color: #9aa9b6;
+  cursor: not-allowed;
+}
 .customer-file-preview-body {
   overflow: auto;
   overscroll-behavior: contain;

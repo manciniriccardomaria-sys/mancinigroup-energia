@@ -300,13 +300,13 @@ export function CustomerDocumentsDialog({ supplies, user, onClose, onDocuments, 
         return <div key={id} className="customer-document-file">
           <span className="customer-document-name" title={originalName}>{automatic ? "CTE del preventivo" : originalName}</span>
           <div className="customer-document-file-actions">
-            <button className="secondary-button" type="button" aria-label={`Anteprima di ${originalName}`} aria-haspopup="dialog"
-              onClick={() => setPreview({ name: originalName, downloadName, read })}><Eye size={15} aria-hidden="true" /> Anteprima</button>
-            <button className="secondary-button" type="button" aria-label={`Scarica ${originalName}`} onClick={() => {
+            <button className="icon-button" type="button" title="Anteprima" aria-label={`Anteprima di ${originalName}`} aria-haspopup="dialog"
+              onClick={() => setPreview({ name: originalName, downloadName, read })}><Eye size={16} aria-hidden="true" /></button>
+            <button className="icon-button" type="button" title="Scarica" aria-label={`Scarica ${originalName}`} onClick={() => {
               setError("");
               void read().then((blob) => downloadQuoteFile(blob, downloadName))
                 .catch(() => setError("Impossibile scaricare il documento."));
-            }}><Download size={15} aria-hidden="true" /> Scarica</button>
+            }}><Download size={16} aria-hidden="true" /></button>
           </div>
         </div>;
       })}
