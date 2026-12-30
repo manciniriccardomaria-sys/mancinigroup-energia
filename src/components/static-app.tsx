@@ -4,6 +4,9 @@ import Image from "next/image";
 import { AppNavigation } from "./app-navigation";
 import { otherAppUrl, useAppSwitch } from "@/lib/use-app-switch";
 import { PendingQuotesPanel } from "./pending-quotes-panel";
+import { QuoteBillMode } from "./quote-bill-mode";
+import { chooseBillOffer, importBill, missingBillFields, rankBillOffers } from "@/lib/quote-bill-import";
+import type { ParsedBill } from "@/lib/quote-bill-parser";
 import { QuoteBillAttachments } from "./quote-bill-attachments";
 import { FixedExcelInputs, type FixedExcelNumberField } from "./fixed-excel-inputs";
 import { CteContractsView } from "./cte-contracts-view";
@@ -3514,6 +3517,12 @@ type QuoteSave = { quote: EnergyQuoteDraft; snapshot: string; identity: string; 
 type QuoteSavePrompt = QuoteSave & { matches: EnergyQuote[] };
 
 function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuoteId, revisionOf }: ViewProps & { initialInput?: EnergyQuoteInput; pendingQuoteId?: string; revisionOf?: string }) {
+  const [automatic, setAutomatic] = useState(!initialInput);
+  const [reading, setReading] = useState(false);
+  const [imported, setImported] = useState<{
+    bill: ParsedBill; profileConfirmed: boolean;
+    previous: EnergyQuoteInput; numbers: Partial<Record<QuoteNumberField, string>>;
+  }>();
   const [saving, setSaving] = useState(false);
   const [savePrompt, setSavePrompt] = useState<QuoteSavePrompt>();
   const saveDialog = useRef<HTMLDialogElement>(null);
@@ -3556,7 +3565,15 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   const selectedMetTerms = selectedCatalogOffer?.met;
   const alperiaIndexedPower = Boolean(selectedCatalogOffer?.alperia?.indexedFallbackSpreads);
   const dynamicMonthOptions = previousQuoteMonthOptions(quoteInput.quoteDate);
+  const profileConfirmed = imported?.profileConfirmed ?? true;
+  const missing = imported && !isFixedExcel
+    ? missingBillFields(quoteInput, profileConfirmed, quoteNumberValue("currentPcv"), bandsComplete) : [];
+  const canRank = automatic && imported && !isFixedExcel && !missing.length;
+  const ranking = useMemo(() => canRank
+    ? rankBillOffers({ ...quoteInput, lightBandsComplete: bandsComplete }, store) : undefined,
+    [canRank, quoteInput, bandsComplete, store]);
   const hasRequiredQuoteData =
+    !missing.length &&
     calculation.source.currentAveragePrice > 0 &&
     (quoteInput.currentPcv > 0 || ((isFixedCatalog || currentFixedBands) && quoteInput.currentPcv === 0)) &&
     calculation.source.totalConsumption > 0 &&
@@ -3571,7 +3588,36 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   const hasAnnualExtraCost = selectedAnnualSaving !== undefined && selectedAnnualSaving < 0;
   const hasPeriodExtraCost = periodSaving !== undefined && periodSaving < 0;
 
+  function applyBill(bill: ParsedBill) {
+    const { input, numbers } = importBill(bill, quoteInput, dynamicMonthOptions);
+    const complete = !missingBillFields(input, Boolean(bill.customerType), bill.pcv === undefined ? "" : String(bill.pcv).replace(".", ","), Boolean(input.lightBandsComplete)).length;
+    const best = complete ? rankBillOffers(input, store).offers[0] : undefined;
+    setImported({ bill, profileConfirmed: Boolean(bill.customerType), previous: imported?.previous ?? quoteInput, numbers: imported?.numbers ?? quoteNumberInputs });
+    setQuoteInput(best ? chooseBillOffer(input, best) : input);
+    setQuoteNumberInputs(numbers);
+  }
+
+  function confirmProfile(customerType: QuoteCustomerType) {
+    if (!imported) return;
+    const input = { ...quoteInput, customerType, lightBandsComplete: bandsComplete };
+    const best = missingBillFields(input, true, quoteNumberValue("currentPcv"), bandsComplete).length ? undefined : rankBillOffers(input, store).offers[0];
+    setQuoteInput(best ? chooseBillOffer(input, best) : input);
+    setImported({ ...imported, profileConfirmed: true });
+  }
+
   function updateQuote<K extends keyof EnergyQuoteInput>(key: K, value: EnergyQuoteInput[K]) {
+    if (key === "commodity" && imported && value !== quoteInput.commodity) {
+      // Cambiando fornitura in manuale, non riutilizzare i kWh come Smc o viceversa.
+      setImported(undefined);
+      setQuoteNumberInputs({});
+      setQuoteInput(defaultEnergyQuoteInput({
+        commodity: value as QuoteCommodity, customerType: quoteInput.customerType, calculationModel: quoteInput.calculationModel,
+        firstName: quoteInput.firstName, lastName: quoteInput.lastName, phone: quoteInput.phone,
+        quoteDate: quoteInput.quoteDate, sourceId: quoteInput.sourceId, monthKey: dynamicMonthOptions[0]
+      }));
+      return;
+    }
+    if (key === "customerType" && !profileConfirmed) setImported(current => current && ({ ...current, profileConfirmed: true }));
     setQuoteInput((current) => {
       const chosen = key === "selectedOfferCode" ? store.managedOffers.find(offer => offer.code === value) : undefined;
       return { ...current, [key]: value, ...(chosen?.requiresBands ? { lightConsumptionMode: "fasce" as const } : {}) };
@@ -3739,6 +3785,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   }
 
   function clearQuote() {
+    setImported(undefined);
     const request = pendingQuoteId ? initialInput : undefined;
     setQuoteInput({
       ...createDefaultQuoteInput(false),
@@ -3787,12 +3834,27 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
         </form>
       </dialog>}
       {saving && <p className="muted-text print-hidden" role="status">Salvataggio preventivo…</p>}
-      <section className="quote-workbench" inert={saving} aria-label="Confronto offerte">
+      {!isFixedExcel && <div inert={saving}>
+        <QuoteBillMode automatic={automatic} onMode={setAutomatic} busy={reading} onBusy={setReading}
+          attachments={pendingQuoteId ? store.pendingEnergyQuotes.find(q => q.id === pendingQuoteId)?.attachments : undefined}
+          bill={imported?.bill} input={quoteInput} profileConfirmed={profileConfirmed} onProfile={confirmProfile}
+          missing={missing} ranking={ranking} selected={selectedOffer?.code}
+          onSelect={offer => setQuoteInput(chooseBillOffer(quoteInput, offer))}
+          onImport={applyBill} onUndo={() => {
+            if (!imported) return;
+            setQuoteInput(imported.previous);
+            setQuoteNumberInputs(imported.numbers);
+            setImported(undefined);
+          }}/>
+      </div>}
+      {(isFixedExcel || !automatic || (imported && profileConfirmed)) && <>
+      <section className="quote-workbench" inert={saving || reading} aria-label="Confronto offerte">
         <div className="quote-command-bar print-hidden" role="group" aria-label="Opzioni preventivo">
           <div className="quote-segment-group" role="group" aria-label="Tipologia fornitura">
             <button
               type="button"
               aria-pressed={quoteInput.commodity === "luce"}
+              disabled={automatic && Boolean(imported) && quoteInput.commodity !== "luce"}
               onClick={() => updateQuote("commodity", "luce")}
             >
               <Zap size={16} aria-hidden="true" />
@@ -3802,6 +3864,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
               className="gas"
               type="button"
               aria-pressed={quoteInput.commodity === "gas"}
+              disabled={automatic && Boolean(imported) && quoteInput.commodity !== "gas"}
               onClick={() => updateQuote("commodity", "gas")}
             >
               <Flame size={16} aria-hidden="true" />
@@ -3812,14 +3875,14 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
           <div className="quote-segment-group" role="group" aria-label="Tipo cliente">
             <button
               type="button"
-              aria-pressed={quoteInput.customerType === "RES"}
+              aria-pressed={profileConfirmed && quoteInput.customerType === "RES"}
               onClick={() => updateQuote("customerType", "RES")}
             >
               <Home size={16} aria-hidden="true" /> Residenziale
             </button>
             <button
               type="button"
-              aria-pressed={quoteInput.customerType === "BUS"}
+              aria-pressed={profileConfirmed && quoteInput.customerType === "BUS"}
               onClick={() => updateQuote("customerType", "BUS")}
             >
               <BriefcaseBusiness size={16} aria-hidden="true" /> Business
@@ -3911,6 +3974,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
                 <label>
                   Mese 1
                   <select value={quoteInput.monthKey} onChange={(event) => updateQuote("monthKey", event.target.value)}>
+                    {!quoteInput.monthKey && <option value="">Seleziona il mese</option>}
                     {dynamicMonthOptions.map((monthKey) => (
                       <option key={monthKey} value={monthKey}>
                         {formatMonthKey(monthKey)}
@@ -4207,7 +4271,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
           </aside>
         </div>
       </section>
-      <section className="table-section quote-table-section" inert={saving}>
+      <section className="table-section quote-table-section" inert={saving || reading}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">Confronto</p>
@@ -4260,6 +4324,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
       </section>
       {!isFixedExcel && !isPersonalUser(user) && <MarketVariablesPanel store={store} user={user} mutateStore={mutateStore} inert={saving} />}
       <QuotePrintPage calculation={calculation} input={quoteInput} selectedOffer={selectedOffer} />
+      </>}
     </>
   );
 }
