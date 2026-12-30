@@ -37,8 +37,32 @@ function monthKey(raw: string, fallbackYear?: string) {
   if (month >= 1 && month <= 12 && year) return year + "-" + String(month).padStart(2, "0");
 }
 
+// Nelle fatture AGF la colonna "Mese / Importo" affianca i dati della fornitura.
+// Le date di emissione e scadenza e i mesi conguagliati non sono mesi di competenza.
+function competenceMonths(lines: string[]) {
+  const keys = new Set<string>();
+  const row = new RegExp(String.raw`\b((?:${monthPattern})\.? +20\d{2}) +-? *${number} *€`);
+  let inTable = false;
+  for (const line of lines) {
+    if (/\bmes[ei] di competenza\b/.test(line)) inTable = true;
+    if (!line || /mesi conguagliati|consumi storici|scontrino della fornitura/.test(line)) inTable = false;
+    if (!inTable) continue;
+    const match = line.match(row);
+    const key = match && monthKey(match[1]);
+    if (key) keys.add(key);
+  }
+  return [...keys].sort();
+}
+
 function period(lines: string[]) {
   const periods = new Set<string>();
+  function addPeriod(first: string, last: string) {
+    const delta = (Number(last.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(last.slice(5)) - Number(first.slice(5));
+    if (delta < 0 || delta > 1) throw new Error("Il periodo non è compatibile con il preventivo. Usa una bolletta di uno o due mesi.");
+    periods.add(first === last ? first : first + "/" + last);
+  }
+  const months = competenceMonths(lines);
+  if (months.length) addPeriod(months[0], months[months.length - 1]);
   for (const [i, line] of lines.entries()) {
     if (/storich|annuo|ultimi 12|indice|pun |psv |ricalcol/.test(line)) continue;
     if (!/periodo|consum|bolletta/.test(line)) continue;
@@ -47,9 +71,7 @@ function period(lines: string[]) {
     const last = monthKey(match[2] || match[1]);
     const first = monthKey(match[1], last?.slice(0, 4));
     if (!first || !last) continue;
-    const delta = (Number(last.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(last.slice(5)) - Number(first.slice(5));
-    if (delta < 0 || delta > 1) throw new Error("Il periodo non è compatibile con il preventivo. Usa una bolletta di uno o due mesi.");
-    periods.add(first === last ? first : first + "/" + last);
+    addPeriod(first, last);
   }
   if (periods.size > 1) throw new Error("Trovati periodi di fatturazione diversi. Inserisci i dati manualmente.");
   return [...periods][0]?.split("/") ?? [];
@@ -112,7 +134,7 @@ function sales(lines: string[], unit: string, billed: number | undefined, monthC
     if (unitPrice) {
       const price = decimal(unitPrice[1]);
       if (unitPrice[2] === "mese") fees.push(price);
-      else if (price > 0) prices.push(price);
+      else if (price > 0 || billed === 0) prices.push(price);
     } else if (section && /di cui/.test(line) && !tail.includes("/") && !/\d *%/.test(tail)) {
       const total = tail.match(amount);
       if (!total) continue;
@@ -127,6 +149,7 @@ function readMonths(lines: string[], keys: string[], unit: string, billed?: numb
   const monthLabel = new RegExp(String.raw`\b(${datePattern})\b`);
   const quantity = new RegExp(String.raw`^ *[:=-]? *(?:consum[oi](?: fatturat[oi])? *:? *)?(${number}) *${unit}\b`);
   const bandValue = new RegExp(String.raw`\bf([123]) *[:=]? *(${number})(?: *kwh\b| +(?=\d[\d.,]* *€ */ *kwh)| *(?=f[123]\b))`, "g");
+  const bandRow = new RegExp([1, 2, 3].map(n => String.raw`\bconsumo f${n} *:? *(${number})(?![\d.,])`).join(" +"));
   const table = new RegExp(String.raw`^ *(${number}) +(${number}) +(${number})(?: +(${number}))? *(?:kwh)?$`);
   const months = keys.map((key): Month => {
     const totals: number[] = [];
@@ -141,6 +164,10 @@ function readMonths(lines: string[], keys: string[], unit: string, billed?: numb
         if (match && !/\d *€/.test(tail)) totals.push(decimal(match[1]));
       }
       if (unit !== "kwh" || (!date && keys.length > 1)) continue;
+      const row = tail.match(bandRow);
+      if (row && billed !== undefined && keys.length === 1) {
+        bands.forEach((values, j) => values.push(decimal(row[j + 1])));
+      }
       if (date && /\bf1 +f2 +f3\b/.test(lines[i - 1] ?? "") && !/lettur|prezz|\bdata\b/.test(lines[i - 1])) {
         const cells = tail.match(table);
         if (cells) {
@@ -189,8 +216,8 @@ export function parseQuoteBill(rawLines: string[]): ParsedBill {
   if (billed === undefined && price === undefined && pcv === undefined && !months.some(m => m.total !== undefined) && annual === undefined)
     throw new Error("Dati della bolletta non riconosciuti. Carica un altro PDF o compila i campi manualmente.");
   const customerType = customerProfile(lines);
-  const low = /\bbassa tensione\b|\btensione[^\n]{0,40}\b(?:220|230|380|400) *v\b/.test(text);
-  const high = /\b(?:media|alta) tensione\b|\btensione[^\n]{0,40}\b[1-9]\d{0,2} *kv\b/.test(text);
+  const low = /\bbassa tensione\b|\btensione *:? *bt\b|\btensione[^\n]{0,40}\b(?:220|230|380|400) *v\b/.test(text);
+  const high = /\b(?:media|alta) tensione\b|\btensione *:? *(?:mt|at)\b|\btensione[^\n]{0,40}\b[1-9]\d{0,2} *kv\b/.test(text);
   const lightLossMode = commodity === "gas" || low === high ? undefined : low ? "bassa" : "media_alta";
   const pcs = commodity === "gas" ? unique([...text.matchAll(/\b(?:p\.?c\.?s\.?|potere calorifico superiore)(?: convenzionale)?\s*[:=]?\s*(0[,.]0[34]\d{2,7})\s*(?:gj\s*\/\s*smc)?\b/g)]
     .map(m => Number(m[1].replace(",", ".")))) : undefined;

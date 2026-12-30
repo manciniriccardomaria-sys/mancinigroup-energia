@@ -34,6 +34,7 @@ export function QuoteBillMode({ automatic, onMode, busy, onBusy, attachments, on
   const picker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const light = input.commodity === "luce";
+  const zeroConsumption = automatic && bill?.billed === 0;
   const pdfs = attachments?.filter(file => /\.pdf$/i.test(file.originalName));
   async function load(source: File | QuoteBillAttachment) {
     setError("");
@@ -82,21 +83,26 @@ export function QuoteBillMode({ automatic, onMode, busy, onBusy, attachments, on
           <strong>{light ? "Luce" : "Gas"} · {profileConfirmed ? input.customerType === "RES" ? "Residenziale" : "Business" : "Tipo cliente da confermare"}</strong>
           {bill.months.length > 0 && <span>{bill.months.map(({ key }) => key.split("-").reverse().join("/")).join(" – ")}</span>}
           {bill.billed !== undefined && <span>Totale in bolletta {bill.billed.toLocaleString("it-IT")} {bill.commodity === "luce" ? "kWh" : "Smc"}</span>}
-          {bill.price !== undefined && <span>Vendita {bill.price.toLocaleString("it-IT", { maximumFractionDigits: 8 })} €/{light ? "kWh" : "Smc"}</span>}
+          {bill.lightLossMode && <span>{bill.lightLossMode === "bassa" ? "Bassa tensione" : "Media/alta tensione"}</span>}
+          {!zeroConsumption && bill.price !== undefined && <span>Vendita {bill.price.toLocaleString("it-IT", { maximumFractionDigits: 8 })} €/{light ? "kWh" : "Smc"}</span>}
           {bill.pcv !== undefined && <span>Quota fissa {formatEuro(bill.pcv)}/mese</span>}
           {!profileConfirmed && <>
             <button type="button" className="secondary-button" onClick={() => onProfile("RES")}>Residenziale</button>
             <button type="button" className="secondary-button" onClick={() => onProfile("BUS")}>Business</button>
           </>}
         </div>
-        {profileConfirmed && <p>Prima di salvare, controlla i dati e l’anagrafica.
+        {zeroConsumption && <p role="status" className={styles.warning}>
+          Con consumi fatturati pari a zero non è possibile stimare il risparmio.
+          {" "}Seleziona «Cambia bolletta» e carica una fattura della stessa fornitura con consumi maggiori di zero.
+        </p>}
+        {!zeroConsumption && profileConfirmed && <p>Prima di salvare, controlla i dati e l’anagrafica.
           {light && !bill.lightLossMode && " Verifica la tensione."}
           {light && " Verifica il tipo di contatore per le offerte che lo richiedono."}
           {!light && !bill.pcs && " PCS non letto. Verifica il valore di riferimento nelle offerte che lo usano."}
         </p>}
       </>}
     </>}
-    {bill && !busy && Boolean(missing.length) && <p role="status" className={styles.warning}>Da completare · {missing.join(", ")}</p>}
+    {bill && !busy && !zeroConsumption && Boolean(missing.length) && <p role="status" className={styles.warning}>Da completare · {missing.join(", ")}</p>}
     {automatic && !busy && ranking && <div className={styles.results}>
       <h3>Offerte consigliate</h3>
       {ranking.message ? <p>{ranking.message}</p> : <>

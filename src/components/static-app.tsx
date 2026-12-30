@@ -3568,7 +3568,8 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
   const profileConfirmed = imported?.profileConfirmed ?? true;
   const missing = imported && !isFixedExcel
     ? missingBillFields(quoteInput, profileConfirmed, quoteNumberValue("currentPcv"), bandsComplete) : [];
-  const canRank = automatic && imported && !isFixedExcel && !missing.length;
+  const canCompareBill = imported && profileConfirmed && imported.bill.billed !== 0;
+  const canRank = automatic && canCompareBill && !isFixedExcel && !missing.length;
   const ranking = useMemo(() => canRank
     ? rankBillOffers({ ...quoteInput, lightBandsComplete: bandsComplete }, store) : undefined,
     [canRank, quoteInput, bandsComplete, store]);
@@ -3847,7 +3848,7 @@ function PreventivatoreView({ store, user, mutateStore, initialInput, pendingQuo
             setImported(undefined);
           }}/>
       </div>}
-      {(isFixedExcel || !automatic || (imported && profileConfirmed)) && <>
+      {(isFixedExcel || !automatic || canCompareBill) && <>
       <section className="quote-workbench" inert={saving || reading} aria-label="Confronto offerte">
         <div className="quote-command-bar print-hidden" role="group" aria-label="Opzioni preventivo">
           <div className="quote-segment-group" role="group" aria-label="Tipologia fornitura">

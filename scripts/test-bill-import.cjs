@@ -104,4 +104,31 @@ const dummy = { code: "test", offerEasy: "Test", commodity: "luce", customerType
 for (const extra of [{active: false}, {alperia:{validThrough:"2025-12-31", validFrom:"2025-01-01"}}, {alperia:{validFrom:"2026-01-01", validThrough:"2026-12-31", annualLimitExclusive: 4000}}, {requiresBands:true}]) {
   assert.deepEqual(rankBillOffers({...input, lightConsumptionMode:"totale", lightBandsComplete:false}, {marketVariables, managedOffers:[{...dummy,...extra}]}).offers, []);
 }
+// La colonna dei mesi di competenza si sovrappone alle righe dei dati di fornitura.
+const competence = [
+  "MESI DI COMPETENZA", "Data Scadenza 28/10/2026", "Mese Importo",
+  "Consumo fatturato 0,00 kWh SETTEMBRE 2026 24,50 €", "Consumo Annuo 2.150 kWh",
+  "MESI CONGUAGLIATI", "Tipologia cliente DOMESTICO", "AGOSTO 2026 1,20 €", "Tensione BT",
+  "QUOTA PER CONSUMI", "0,00 kWh 0,0000 €/kWh 0,00 €",
+  "di cui spesa per vendita energia elettrica 0,0000 €/kWh 0,00 €",
+  "QUOTA FISSA", "di cui spesa per vendita energia elettrica 8,50 €/mese 8,50 €",
+  "Consumo F1 0 Consumo F2 0 Consumo F3 0 Conguagli consumi in fattura 0,00 kWh",
+  "Consumi ultimi 12 mesi 160,00 kWh"
+];
+const zero = parseQuoteBill(competence);
+assert.equal(zero.billed, 0);
+assert.equal(zero.price, 0);
+assert.equal(zero.pcv, 8.5);
+assert.equal(zero.lightLossMode, "bassa");
+assert.deepEqual(zero.months, [{ key: "2026-09", total: 0, bands: [0, 0, 0] }]);
+const zeroInput = importBill(zero, previous, ["2026-09"]).input;
+assert.equal(zeroInput.consumptionMonth1, 0);
+assert.equal(zeroInput.currentSpend, 0);
+assert.equal(calculateEnergyQuote(zeroInput, marketVariables.map(v => ({...v, monthKey:"2026-09"})), managedOffers).ready, false);
+const positive = parseQuoteBill(competence.map(line => line.replace("0,00 kWh", "240,00 kWh")
+  .replace("0,0000 €/kWh", "0,2500 €/kWh").replace("F1 0 Consumo F2 0 Consumo F3 0", "F1 90 Consumo F2 50 Consumo F3 100")));
+assert.deepEqual(positive.months, [{ key: "2026-09", total: 240, bands: [90, 50, 100] }]);
+assert.equal(positive.price, .25);
+assert.throws(() => parseQuoteBill([...competence, "Periodo di riferimento ottobre 2026"]), /periodi di fatturazione diversi/);
+assert.deepEqual(parseQuoteBill(competence.filter(line => line !== "MESI DI COMPETENZA")).months, []);
 console.log("Importazione bolletta e consigli verificati per luce/gas, RES/BUS, dati mancanti e offerte escluse.");
