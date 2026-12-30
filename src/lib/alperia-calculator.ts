@@ -30,6 +30,7 @@ export function alperiaQuoteNotices(offer: OfferCatalogItem, quoteDate: string, 
       ? `Dal mese ${afterMonths + 1} lo spread PSV passa a ${price(spread)} €/Smc. La stima riguarda i primi 12 mesi.`
       : `Dal mese ${afterMonths + 1} lo spread PUN passa a ${price(spread)} €/kWh quartorario o ${price(fallbackSpread ?? spread)} €/kWh sugli altri misuratori. La stima riguarda i primi 12 mesi.`);
   }
+  if (terms.eligibilityNotice) notices.push(terms.eligibilityNotice);
   if (terms.earlyExitNotice) notices.push(terms.earlyExitNotice);
   return notices;
 }

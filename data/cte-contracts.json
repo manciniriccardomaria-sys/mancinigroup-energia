@@ -115,6 +115,21 @@
     },
     {
       "provider": "alperia",
+      "name": "Alperia Home Plus Fix",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_HOME_PLUS_FIX_045427ENFML04XX5075679X261223XVE.pdf"
+        }
+      ],
+      "code": "045427ENFML04XX5075679X261223XVE"
+    },
+    {
+      "provider": "alperia",
       "name": "Alperia Home Standard",
       "audience": "residenziale",
       "price": "variabile",
@@ -130,18 +145,33 @@
     },
     {
       "provider": "alperia",
+      "name": "Alperia Power Eco Neves",
+      "audience": "business",
+      "price": "misto",
+      "commodity": "luce",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_POWER_ECO_NEVES_045427ENVML04XX5015672X261223XVE.pdf"
+        }
+      ],
+      "code": "045427ENVML04XX5015672X261223XVE"
+    },
+    {
+      "provider": "alperia",
       "name": "Alperia Power Fix Braies",
       "audience": "business",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-11",
-      "validUntil": "2026-12-22",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
       "documents": [
         {
-          "file": "offerte/ALPERIA_POWER_FIX_BRAIES_045427ENFFL04XX4995669X261211XVE.pdf"
+          "file": "offerte/ALPERIA_POWER_FIX_BRAIES_045427ENFFL04XX4995669X261223XVE.pdf"
         }
       ],
-      "code": "045427ENFFL04XX4995669X261211XVE"
+      "code": "045427ENFFL04XX4995669X261223XVE"
     },
     {
       "provider": "alperia",
@@ -149,14 +179,14 @@
       "audience": "business",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-11",
-      "validUntil": "2026-12-22",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
       "documents": [
         {
-          "file": "offerte/ALPERIA_POWER_FIX_CALDARO_045427ENFFL04XX5005671X261211XVE.pdf"
+          "file": "offerte/ALPERIA_POWER_FIX_CALDARO_045427ENFFL04XX5005671X261223XVE.pdf"
         }
       ],
-      "code": "045427ENFFL04XX5005671X261211XVE"
+      "code": "045427ENFFL04XX5005671X261223XVE"
     },
     {
       "provider": "alperia",
@@ -190,18 +220,33 @@
     },
     {
       "provider": "alperia",
+      "name": "Alperia Smile Clear",
+      "audience": "residenziale",
+      "price": "fisso",
+      "commodity": "luce",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
+      "documents": [
+        {
+          "file": "offerte/ALPERIA_SMILE_CLEAR_045427ENFML01XX6005833X261223XVE.pdf"
+        }
+      ],
+      "code": "045427ENFML01XX6005833X261223XVE"
+    },
+    {
+      "provider": "alperia",
       "name": "Alperia Smile Safety",
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-11",
-      "validUntil": "2026-12-22",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
       "documents": [
         {
-          "file": "offerte/ALPERIA_SMILE_SAFETY_045427ENFML01XX5985831X261211XVE.pdf"
+          "file": "offerte/ALPERIA_SMILE_SAFETY_045427ENFML02XX5985831X261223XVE.pdf"
         }
       ],
-      "code": "045427ENFML01XX5985831X261211XVE"
+      "code": "045427ENFML02XX5985831X261223XVE"
     },
     {
       "provider": "alperia",
@@ -209,14 +254,14 @@
       "audience": "residenziale",
       "price": "fisso",
       "commodity": "luce",
-      "validFrom": "2026-12-11",
-      "validUntil": "2026-12-22",
+      "validFrom": "2026-12-23",
+      "validUntil": "2027-01-10",
       "documents": [
         {
-          "file": "offerte/ALPERIA_SMILE_STANDARD_045427ENFML07XX4775571X261211XVE.pdf"
+          "file": "offerte/ALPERIA_SMILE_STANDARD_045427ENFML07XX4775571X261223XVE.pdf"
         }
       ],
-      "code": "045427ENFML07XX4775571X261211XVE"
+      "code": "045427ENFML07XX4775571X261223XVE"
     },
     {
       "provider": "met",
@@ -867,6 +912,34 @@
       "provider": "met",
       "file": "offerte/CTE Sicuro Power Fix 03.12.2026.pdf",
       "validFrom": "2026-12-03"
+    },
+    {
+      "code": "045427ENFFL04XX4995669X261211XVE",
+      "provider": "alperia",
+      "file": "offerte/ALPERIA_POWER_FIX_BRAIES_045427ENFFL04XX4995669X261211XVE.pdf",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22"
+    },
+    {
+      "code": "045427ENFFL04XX5005671X261211XVE",
+      "provider": "alperia",
+      "file": "offerte/ALPERIA_POWER_FIX_CALDARO_045427ENFFL04XX5005671X261211XVE.pdf",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22"
+    },
+    {
+      "code": "045427ENFML01XX5985831X261211XVE",
+      "provider": "alperia",
+      "file": "offerte/ALPERIA_SMILE_SAFETY_045427ENFML01XX5985831X261211XVE.pdf",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22"
+    },
+    {
+      "code": "045427ENFML07XX4775571X261211XVE",
+      "provider": "alperia",
+      "file": "offerte/ALPERIA_SMILE_STANDARD_045427ENFML07XX4775571X261211XVE.pdf",
+      "validFrom": "2026-12-11",
+      "validUntil": "2026-12-22"
     }
   ]
 }
